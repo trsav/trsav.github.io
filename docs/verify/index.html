@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Verify — sav.phd</title>
+  <link rel="icon" href="/favicon.ico">
+  <link rel="alternate" type="application/rss+xml" title="sav.phd" href="/index.xml">
+  <style>
+    :root {
+      --bg: #f5f5f5;
+      --surface: #ffffff;
+      --surface-alt: #f5f5f5;
+      --border: #d4d4d4;
+      --rule: #d4d4d4;
+      --ink: #111111;
+      --ink-2: #666666;
+      --ink-3: #666666;
+    }
+    :root[data-theme="dark"] {
+      --bg: #111111;
+      --surface: #191919;
+      --surface-alt: #111111;
+      --border: #333333;
+      --rule: #333333;
+      --ink: #eeeeee;
+      --ink-2: #888888;
+      --ink-3: #888888;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #111111;
+        --surface: #191919;
+        --surface-alt: #111111;
+        --border: #333333;
+        --rule: #333333;
+        --ink: #eeeeee;
+        --ink-2: #888888;
+        --ink-3: #888888;
+      }
+    }
+    * { box-sizing: border-box; border-radius: 0; }
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Helvetica Neue", Helvetica, Arial, -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 15px;
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+    header {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 18px 24px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+    header a { color: var(--ink); text-decoration: none; }
+    .brand { font-weight: 600; font-size: 16px; letter-spacing: -0.02em; }
+    nav { display: flex; gap: 16px; align-items: center; font-size: 12px; }
+    nav a { color: var(--ink-2); }
+    nav a:hover { color: var(--ink); text-decoration: underline; }
+    .theme-btn {
+      background: var(--surface-alt);
+      color: var(--ink-2);
+      border: 1px solid var(--border);
+      padding: 2px 7px;
+      font-size: 11px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .theme-btn:hover { color: var(--ink); border-color: var(--ink); }
+    main {
+      max-width: 980px;
+      margin: 0 auto 48px auto;
+      padding: 32px 300px 64px 24px;
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      position: relative;
+    }
+    h1 { font-size: 24px; font-weight: 500; line-height: 1.25; margin: 0 0 6px 0; letter-spacing: -0.02em; }
+    h2 { font-size: 17px; font-weight: 500; margin: 28px 0 10px 0; padding-top: 12px; border-top: 1px solid var(--rule); }
+    h3 { font-size: 15px; font-weight: 500; margin: 20px 0 8px 0; }
+    .subtitle { color: var(--ink-2); font-size: 15px; margin: 0 0 6px 0; }
+    .meta { color: var(--ink-3); font-size: 12px; margin: 0 0 24px 0; padding-bottom: 14px; border-bottom: 1px solid var(--rule); }
+    a { color: var(--ink); text-underline-offset: 2px; }
+    img { max-width: 100%; height: auto; display: block; margin: 16px auto; border: 1px solid var(--rule); }
+    .tile-grid {
+      display: grid;
+      gap: 10px;
+      margin: 18px 0;
+      align-items: start;
+    }
+    .tile-grid p { margin: 0; }
+    .tile-grid img { margin: 0; width: 100%; height: auto; }
+    pre { background: var(--surface-alt); border: 1px solid var(--border); padding: 10px 12px; overflow-x: auto; font-size: 12.5px; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.88em; }
+    blockquote { border-left: 2px solid var(--ink); margin: 16px 0; padding: 2px 0 2px 14px; color: var(--ink-2); }
+    .fn-num { font-size: 10px; font-weight: 600; color: var(--ink-2); margin-left: 1px; }
+    .sidenote {
+      float: right;
+      clear: right;
+      margin-right: -276px;
+      width: 248px;
+      margin-top: 2px;
+      margin-bottom: 12px;
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--ink-2);
+      border-left: 1px solid var(--border);
+      padding-left: 10px;
+    }
+    .sidenote-num { font-weight: 600; color: var(--ink); margin-right: 4px; }
+    .margin-block img { margin: 0 0 6px 0; }
+    .margin-block p { margin: 0; }
+    .cleanbox { background: var(--surface-alt); border: 1px solid var(--border); padding: 12px 14px; margin: 20px 0; font-size: 13.5px; color: var(--ink-2); }
+    .cleanbox p { margin: 0; }
+    .post-list { list-style: none; padding: 0; margin: 0; }
+    .post-list li {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 16px;
+      padding: 9px 0;
+      border-bottom: 1px solid var(--rule);
+    }
+    .post-list a { text-decoration: none; font-weight: 500; }
+    .post-list a:hover { text-decoration: underline; }
+    .post-date { color: var(--ink-3); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .holograph-wrap { margin-top: 32px; }
+    @media (max-width: 860px) {
+      main { padding: 24px 18px 48px 18px; }
+      .sidenote {
+        float: none;
+        display: block;
+        width: auto;
+        margin: 8px 0 12px 0;
+        background: var(--surface-alt);
+        padding: 8px 10px;
+      }
+    }
+  </style>
+  
+</head>
+<body>
+  <header>
+    <a class="brand" href="/">sav.phd</a>
+    <nav>
+      <a href="/">Writing</a>
+      <a href="/verify/">Verify</a>
+      <a href="/index.xml">RSS</a>
+      <button id="themeBtn" class="theme-btn" title="Cycle theme: system / light / dark">system</button>
+    </nav>
+  </header>
+  <main>
+    
+    <h1>Verify</h1>
+    <p class="subtitle" style="margin-bottom:20px;">Runs client-side. Files can be generated using <a href="https://github.com/trsav/git-holograph">git-holograph</a>, encoding proof-of-work for written text.</p>
+
+    <div id="dropzone" style="border:1px solid var(--ink);background:var(--surface-alt);padding:24px 20px;text-align:center;cursor:pointer;margin-bottom:20px;">
+      <div style="font-size:13px;font-weight:500;color:var(--ink);margin-bottom:4px;">Drop a .proof.md file here, or click to select</div>
+      <div id="status" style="font-size:12px;color:var(--ink-2);">Verifies ECDSA-P256 signature, SHA-256 text hash, and sav.phd author fingerprint</div>
+      <input id="fileInput" type="file" accept=".md,.txt" style="display:none" />
+    </div>
+
+    <div id="identityBadge" style="display:none;font-size:12px;padding:8px 12px;border:1px solid var(--border);background:var(--surface-alt);color:var(--ink);margin-bottom:16px;"></div>
+    <div id="widgetHost" style="margin-bottom:24px;"></div>
+    <article id="preview" style="white-space:pre-wrap;font-size:15px;line-height:1.65;border-top:1px solid var(--rule);padding-top:20px;display:none;"></article>
+
+    <script>
+      const SPEC = "proof-of-composition/0.2-pq";
+      const dz = document.getElementById("dropzone");
+      const fi = document.getElementById("fileInput");
+      const statusEl = document.getElementById("status");
+      const badgeEl = document.getElementById("identityBadge");
+      const hostEl = document.getElementById("widgetHost");
+      const previewEl = document.getElementById("preview");
+
+      let siteIdentity = null;
+      fetch("/.well-known/git-holograph.json").then(r => r.ok ? r.json() : null).then(d => { siteIdentity = d; }).catch(() => {});
+
+      dz.addEventListener("click", () => fi.click());
+      dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.style.background = "#e6e6e2"; });
+      dz.addEventListener("dragleave", () => { dz.style.background = "#f3f3f1"; });
+      dz.addEventListener("drop", (e) => {
+        e.preventDefault();
+        dz.style.background = "#f3f3f1";
+        if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+      });
+      fi.addEventListener("change", (e) => {
+        if (e.target.files[0]) handleFile(e.target.files[0]);
+      });
+
+      async function handleFile(f) {
+        const content = await f.text();
+        const marker = `\n\n---\n<!-- ${SPEC}\n`;
+        hostEl.innerHTML = "";
+        badgeEl.style.display = "none";
+        previewEl.style.display = "block";
+
+        if (!content.includes(marker)) {
+          statusEl.textContent = `${f.name} — no git-holograph proof block found`;
+          previewEl.textContent = content;
+          return;
+        }
+        const [textPart, rest] = content.split(marker);
+        const colophon = JSON.parse(rest.split("\n-->")[0].trim());
+        statusEl.textContent = `Loaded ${f.name}`;
+        previewEl.textContent = textPart;
+
+        if (siteIdentity && colophon.fingerprint) {
+          badgeEl.style.display = "block";
+          if (colophon.fingerprint === siteIdentity.fingerprint) {
+            badgeEl.innerHTML = `<strong>■ Identity matched:</strong> key <code>fp:${colophon.fingerprint}</code> matches <code>sav.phd/.well-known/git-holograph.json</code> (${siteIdentity.author}).`;
+          } else {
+            badgeEl.innerHTML = `<strong>□ External key:</strong> signed by <code>fp:${colophon.fingerprint}</code> (does not match <code>sav.phd</code>).`;
+          }
+        }
+
+        const blobUrl = URL.createObjectURL(new Blob([content], { type: "text/markdown" }));
+        hostEl.innerHTML = `<div data-git-holograph="${blobUrl}"></div>`;
+        const s = document.createElement("script");
+        s.src = "/assets/git-holograph-widget.js?t=" + Date.now();
+        document.body.appendChild(s);
+      }
+    </script>
+    
+  </main>
+  <script>
+    (function() {
+      const modes = ["system", "light", "dark"];
+      const btn = document.getElementById("themeBtn");
+      function apply(m) {
+        if (m === "system") document.documentElement.removeAttribute("data-theme");
+        else document.documentElement.setAttribute("data-theme", m);
+        btn.textContent = m;
+        localStorage.setItem("sav-theme", m);
+      }
+      apply(localStorage.getItem("sav-theme") || "system");
+      btn.addEventListener("click", () => {
+        const cur = localStorage.getItem("sav-theme") || "system";
+        apply(modes[(modes.indexOf(cur) + 1) % modes.length]);
+      });
+    })();
+  </script>
+</body>
+</html>

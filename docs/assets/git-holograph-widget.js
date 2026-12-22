@@ -1,0 +1,191 @@
+/**
+ * git-holograph-widget.js — Zero-dependency drop-in web colophon & replay widget.
+ *
+ * Usage (any webpage):
+ *   <div data-git-holograph="path/to/essay.proof.md"></div>
+ *   <script src="git-holograph-widget.js"></script>
+ *
+ * Or simply include the <!-- proof-of-composition/0.2-pq { ... } --> comment
+ * anywhere in your page HTML alongside <div data-git-holograph></div>.
+ */
+(function () {
+  const SPEC = "proof-of-composition/0.2-pq";
+
+  function b64ToBytes(b64) {
+    const bin = atob(b64);
+    const arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return arr;
+  }
+
+  async function zlibDecompress(b64) {
+    const raw = b64ToBytes(b64);
+    const ds = new DecompressionStream("deflate");
+    const writer = ds.writable.getWriter();
+    writer.write(raw);
+    writer.close();
+    const buf = await new Response(ds.readable).arrayBuffer();
+    return JSON.parse(new TextDecoder().decode(buf));
+  }
+
+  function canonicalJson(obj) {
+    if (Array.isArray(obj)) return "[" + obj.map(canonicalJson).join(",") + "]";
+    if (obj && typeof obj === "object") {
+      const keys = Object.keys(obj).sort();
+      return "{" + keys.map((k) => JSON.stringify(k) + ":" + canonicalJson(obj[k])).join(",") + "}";
+    }
+    return JSON.stringify(obj);
+  }
+
+  async function verifyEcdsa(colophon) {
+    try {
+      const pem = colophon.pubkey
+        .replace(/-----BEGIN PUBLIC KEY-----/g, "")
+        .replace(/-----END PUBLIC KEY-----/g, "")
+        .replace(/\s+/g, "");
+      const key = await crypto.subtle.importKey(
+        "spki",
+        b64ToBytes(pem),
+        { name: "ECDSA", namedCurve: "P-256" },
+        false,
+        ["verify"]
+      );
+      const payload = {
+        attestation: colophon.attestation,
+        author: colophon.author,
+        chain_root: colophon.chain_root,
+        created_at: colophon.created_at,
+        file: colophon.file,
+        seismograph: colophon.seismograph,
+        stats: colophon.stats,
+        text_sha256: colophon.text_sha256,
+        version: colophon.version,
+      };
+      const data = new TextEncoder().encode(canonicalJson(payload));
+      // Convert DER signature to IEEE P1363 (r||s 64 bytes) for WebCrypto
+      const der = b64ToBytes(colophon.signature);
+      let idx = 2; // skip 0x30 len
+      const rLen = der[idx + 1];
+      const rBytes = der.slice(idx + 2, idx + 2 + rLen);
+      idx += 2 + rLen;
+      const sLen = der[idx + 1];
+      const sBytes = der.slice(idx + 2, idx + 2 + sLen);
+      const sig = new Uint8Array(64);
+      sig.set(rBytes.slice(-32), 32 - Math.min(32, rBytes.length));
+      sig.set(sBytes.slice(-32), 64 - Math.min(32, sBytes.length));
+      return await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, sig, data);
+    } catch {
+      return false;
+    }
+  }
+
+  function findEmbeddedColophon() {
+    const walker = document.createTreeWalker(document, NodeFilter.SHOW_COMMENT);
+    let node;
+    while ((node = walker.nextNode())) {
+      const val = node.nodeValue || "";
+      if (val.trim().startsWith(SPEC)) {
+        const jsonStr = val.trim().slice(SPEC.length).trim();
+        return JSON.parse(jsonStr);
+      }
+    }
+    return null;
+  }
+
+  async function renderWidget(host, colophon) {
+    const shadow = host.attachShadow({ mode: "open" });
+    const ok = await verifyEcdsa(colophon);
+    const seismo = colophon.seismograph ? await zlibDecompress(colophon.seismograph) : [];
+    const events = colophon.events_gz ? await zlibDecompress(colophon.events_gz) : [];
+    const s = colophon.stats || {};
+    const secs = ((s.duration_ms || 0) / 1000).toFixed(1);
+    const dwell = s.median_dwell_ms ? ` · ${s.median_dwell_ms}ms dwell` : "";
+
+    shadow.innerHTML = `
+      <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Helvetica Neue", Helvetica, sans-serif; border-radius: 0; }
+        .box { background: var(--surface, #181818); color: var(--ink, #f0f0f0); border: 1px solid var(--border, #4a4a4a); padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+        .row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--ink-2, #a8a8a8); }
+        .row strong { color: var(--ink, #f0f0f0); font-weight: 500; }
+        canvas { width: 100%; height: 40px; background: var(--bg, #111111); border: 1px solid var(--rule, #333333); display: block; }
+        .bar { display: flex; align-items: center; gap: 10px; font-size: 11px; color: var(--ink-2, #a8a8a8); }
+        input[type="range"] { flex: 1; -webkit-appearance: none; appearance: none; height: 1px; background: var(--border, #4a4a4a); outline: none; cursor: pointer; }
+        input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 10px; height: 14px; background: var(--ink, #f0f0f0); border: none; border-radius: 0; }
+        input[type="range"]::-moz-range-thumb { width: 10px; height: 14px; background: var(--ink, #f0f0f0); border: none; border-radius: 0; }
+        .replay { display: none; background: var(--bg, #111111); border: 1px solid var(--rule, #333333); padding: 10px 12px; font-size: 13px; line-height: 1.55; white-space: pre-wrap; color: var(--ink, #d4d4d4); max-height: 200px; overflow-y: auto; }
+        .replay.open { display: block; }
+      </style>
+      <div class="box">
+        <div class="row">
+          <span><strong>${s.keystrokes || 0}</strong> keystrokes · <strong>${s.deletions || 0}</strong> deletions · <strong>${s.pastes || 0}</strong> pastes${dwell} · <strong>${secs}s</strong></span>
+          <span>${(colophon.commit || "").slice(0, 8)} · fp:${colophon.fingerprint || ""} · ${ok ? "verified" : "invalid"}</span>
+        </div>
+        <canvas width="640" height="40"></canvas>
+        ${events.length ? `<div class="bar"><span>Replay</span><input type="range" min="0" max="${events.length}" value="${events.length}" /></div><div class="replay"></div>` : ""}
+      </div>
+    `;
+
+    const canvas = shadow.querySelector("canvas");
+    const ctx = canvas.getContext("2d");
+    const w = canvas.width, h = canvas.height, mid = h / 2;
+    ctx.fillStyle = "#111111";
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = "#2b2b2b";
+    ctx.beginPath(); ctx.moveTo(0, mid); ctx.lineTo(w, mid); ctx.stroke();
+
+    const totalDt = seismo.reduce((a, b) => a + Math.min(b[0], 3000), 0) || 1;
+    let acc = 0;
+    for (const [dt, op] of seismo) {
+      acc += Math.min(dt, 3000);
+      const x = (acc / totalDt) * (w - 8) + 4;
+      if (op === 1) {
+        ctx.strokeStyle = "#e0e0e0";
+        ctx.beginPath(); ctx.moveTo(x, mid); ctx.lineTo(x, mid - 12); ctx.stroke();
+      } else if (op === -1) {
+        ctx.strokeStyle = "#7a7a7a";
+        ctx.beginPath(); ctx.moveTo(x, mid); ctx.lineTo(x, mid + 12); ctx.stroke();
+      } else if (op === 2) {
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(x - 2, 4, 4, h - 8);
+      }
+    }
+
+    const range = shadow.querySelector('input[type="range"]');
+    const replayEl = shadow.querySelector(".replay");
+    if (range && replayEl) {
+      range.addEventListener("input", () => {
+        replayEl.classList.add("open");
+        const n = parseInt(range.value, 10);
+        let buf = "";
+        for (let i = 0; i < n && i < events.length; i++) {
+          const ev = events[i];
+          if (ev.op === "ins" || ev.op === "paste") buf = buf.slice(0, ev.pos) + (ev.text || "") + buf.slice(ev.pos);
+          else if (ev.op === "del") buf = buf.slice(0, ev.pos) + buf.slice(ev.pos + (ev.len || 1));
+          else if (ev.op === "ext") buf = buf.slice(0, ev.pos) + (ev.text || "") + buf.slice(ev.pos + (ev.del_len || 0));
+        }
+        replayEl.textContent = buf;
+      });
+    }
+  }
+
+  async function init() {
+    const hosts = document.querySelectorAll("[data-git-holograph]");
+    for (const host of hosts) {
+      const src = host.getAttribute("data-git-holograph");
+      let colophon = null;
+      if (src) {
+        const txt = await fetch(src).then((r) => r.text());
+        const marker = `\n---\n<!-- ${SPEC}\n`;
+        if (txt.includes(marker)) {
+          colophon = JSON.parse(txt.split(marker)[1].split("\n-->")[0].trim());
+        }
+      } else {
+        colophon = findEmbeddedColophon();
+      }
+      if (colophon) await renderWidget(host, colophon);
+    }
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+})();
