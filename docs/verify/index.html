@@ -166,10 +166,16 @@
     <h1>Verify</h1>
     <p class="subtitle" style="margin-bottom:20px;">Runs client-side. Files can be generated using <a href="https://github.com/trsav/git-holograph">git-holograph</a>, encoding proof-of-work for written text.</p>
 
-    <div id="dropzone" style="border:1px solid var(--ink);background:var(--surface-alt);padding:24px 20px;text-align:center;cursor:pointer;margin-bottom:20px;">
+    <div id="dropzone" style="border:1px solid var(--ink);background:var(--surface-alt);padding:24px 20px;text-align:center;cursor:pointer;margin-bottom:12px;">
       <div style="font-size:13px;font-weight:500;color:var(--ink);margin-bottom:4px;">Drop a .proof.md file here, or click to select</div>
-      <div id="status" style="font-size:12px;color:var(--ink-2);">Verifies ECDSA-P256 signature, SHA-256 text hash, and sav.phd author fingerprint</div>
+      <div id="status" style="font-size:12px;color:var(--ink-2);">Verifies ECDSA-P256 signature and SHA-256 text hash</div>
       <input id="fileInput" type="file" accept=".md,.txt" style="display:none" />
+    </div>
+
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:16px;font-size:12px;">
+      <input id="fpInput" type="text" placeholder="Optional: paste author fingerprint (e.g. 71b2-c021-6f5b-2f88)" style="flex:1;min-width:220px;background:var(--surface);color:var(--ink);border:1px solid var(--border);padding:5px 8px;font-size:12px;font-family:inherit;outline:none;" />
+      <button id="keyUploadBtn" class="theme-btn" style="padding:5px 10px;font-size:12px;">Load key .json</button>
+      <input id="keyFileInput" type="file" accept=".json" style="display:none" />
     </div>
 
     <div id="identityBadge" style="display:none;font-size:12px;padding:8px 12px;border:1px solid var(--border);background:var(--surface-alt);color:var(--ink);margin-bottom:16px;"></div>
@@ -180,20 +186,65 @@
       const SPEC = "proof-of-composition/0.2-pq";
       const dz = document.getElementById("dropzone");
       const fi = document.getElementById("fileInput");
+      const fpInput = document.getElementById("fpInput");
+      const keyBtn = document.getElementById("keyUploadBtn");
+      const keyFi = document.getElementById("keyFileInput");
       const statusEl = document.getElementById("status");
       const badgeEl = document.getElementById("identityBadge");
       const hostEl = document.getElementById("widgetHost");
       const previewEl = document.getElementById("preview");
 
       let siteIdentity = null;
-      fetch("/.well-known/git-holograph.json").then(r => r.ok ? r.json() : null).then(d => { siteIdentity = d; }).catch(() => {});
+      let customIdentity = null;
+      let lastColophon = null;
+
+      fetch("/.well-known/git-holograph.json").then(r => r.ok ? r.json() : null).then(d => { siteIdentity = d; updateIdentityBadge(); }).catch(() => {});
+
+      function updateIdentityBadge() {
+        if (!lastColophon || !lastColophon.fingerprint) { badgeEl.style.display = "none"; return; }
+        const fp = lastColophon.fingerprint;
+        const manualFp = fpInput.value.trim().replace(/^fp:/i, "");
+        badgeEl.style.display = "block";
+        if (customIdentity && customIdentity.fingerprint) {
+          if (fp === customIdentity.fingerprint) {
+            badgeEl.innerHTML = `<strong>■ Identity matched:</strong> <code>fp:${fp}</code> matches uploaded key (${customIdentity.author || "author"}).`;
+          } else {
+            badgeEl.innerHTML = `<strong>× Key mismatch:</strong> signed by <code>fp:${fp}</code>, uploaded key is <code>fp:${customIdentity.fingerprint}</code>.`;
+          }
+        } else if (manualFp) {
+          if (fp === manualFp) {
+            badgeEl.innerHTML = `<strong>■ Fingerprint matched:</strong> <code>fp:${fp}</code>.`;
+          } else {
+            badgeEl.innerHTML = `<strong>× Fingerprint mismatch:</strong> signed by <code>fp:${fp}</code>, expected <code>fp:${manualFp}</code>.`;
+          }
+        } else if (siteIdentity && fp === siteIdentity.fingerprint) {
+          badgeEl.innerHTML = `<strong>■ Identity matched:</strong> <code>fp:${fp}</code> matches <code>sav.phd/.well-known/git-holograph.json</code> (${siteIdentity.author}).`;
+        } else {
+          badgeEl.innerHTML = `<strong>□ Unverified author:</strong> signed by <code>fp:${fp}</code> — paste a fingerprint or load an author's <code>.json</code> key to verify identity.`;
+        }
+      }
+
+      fpInput.addEventListener("input", () => { customIdentity = null; updateIdentityBadge(); });
+      keyBtn.addEventListener("click", () => keyFi.click());
+      keyFi.addEventListener("change", async (e) => {
+        const f = e.target.files[0];
+        if (!f) return;
+        try {
+          customIdentity = JSON.parse(await f.text());
+          fpInput.value = customIdentity.fingerprint || "";
+          keyBtn.textContent = `Key: ${f.name}`;
+          updateIdentityBadge();
+        } catch {
+          alert("Invalid key JSON file");
+        }
+      });
 
       dz.addEventListener("click", () => fi.click());
-      dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.style.background = "#e6e6e2"; });
-      dz.addEventListener("dragleave", () => { dz.style.background = "#f3f3f1"; });
+      dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.style.opacity = "0.8"; });
+      dz.addEventListener("dragleave", () => { dz.style.opacity = "1"; });
       dz.addEventListener("drop", (e) => {
         e.preventDefault();
-        dz.style.background = "#f3f3f1";
+        dz.style.opacity = "1";
         if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
       });
       fi.addEventListener("change", (e) => {
@@ -206,6 +257,7 @@
         hostEl.innerHTML = "";
         badgeEl.style.display = "none";
         previewEl.style.display = "block";
+        lastColophon = null;
 
         if (!content.includes(marker)) {
           statusEl.textContent = `${f.name} — no git-holograph proof block found`;
@@ -213,18 +265,10 @@
           return;
         }
         const [textPart, rest] = content.split(marker);
-        const colophon = JSON.parse(rest.split("\n-->")[0].trim());
+        lastColophon = JSON.parse(rest.split("\n-->")[0].trim());
         statusEl.textContent = `Loaded ${f.name}`;
         previewEl.textContent = textPart;
-
-        if (siteIdentity && colophon.fingerprint) {
-          badgeEl.style.display = "block";
-          if (colophon.fingerprint === siteIdentity.fingerprint) {
-            badgeEl.innerHTML = `<strong>■ Identity matched:</strong> key <code>fp:${colophon.fingerprint}</code> matches <code>sav.phd/.well-known/git-holograph.json</code> (${siteIdentity.author}).`;
-          } else {
-            badgeEl.innerHTML = `<strong>□ External key:</strong> signed by <code>fp:${colophon.fingerprint}</code> (does not match <code>sav.phd</code>).`;
-          }
-        }
+        updateIdentityBadge();
 
         const blobUrl = URL.createObjectURL(new Blob([content], { type: "text/markdown" }));
         hostEl.innerHTML = `<div data-git-holograph="${blobUrl}"></div>`;
