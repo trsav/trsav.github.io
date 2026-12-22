@@ -92,9 +92,16 @@
     return null;
   }
 
-  async function renderWidget(host, colophon) {
+  async function sha256Hex(str) {
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+    return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  async function renderWidget(host, colophon, textPart) {
     const shadow = host.attachShadow({ mode: "open" });
-    const ok = await verifyEcdsa(colophon);
+    const sigOk = await verifyEcdsa(colophon);
+    const textOk = textPart !== null ? (await sha256Hex(textPart)) === colophon.text_sha256 : true;
+    const ok = sigOk && textOk;
     const seismo = colophon.seismograph ? await zlibDecompress(colophon.seismograph) : [];
     const events = colophon.events_gz ? await zlibDecompress(colophon.events_gz) : [];
     const s = colophon.stats || {};
@@ -173,16 +180,19 @@
     for (const host of hosts) {
       const src = host.getAttribute("data-git-holograph");
       let colophon = null;
+      let textPart = null;
       if (src) {
         const txt = await fetch(src).then((r) => r.text());
-        const marker = `\n---\n<!-- ${SPEC}\n`;
+        const marker = `\n\n---\n<!-- ${SPEC}\n`;
         if (txt.includes(marker)) {
-          colophon = JSON.parse(txt.split(marker)[1].split("\n-->")[0].trim());
+          const parts = txt.split(marker);
+          textPart = parts[0];
+          colophon = JSON.parse(parts[1].split("\n-->")[0].trim());
         }
       } else {
         colophon = findEmbeddedColophon();
       }
-      if (colophon) await renderWidget(host, colophon);
+      if (colophon) await renderWidget(host, colophon, textPart);
     }
   }
 
