@@ -61,6 +61,9 @@
         text_sha256: colophon.text_sha256,
         version: colophon.version,
       };
+      if (colophon.session_start) {
+        payload.session_start = colophon.session_start;
+      }
       if (colophon.tsa_anchors && colophon.tsa_anchors.length) {
         payload.tsa_anchors = colophon.tsa_anchors;
       }
