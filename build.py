@@ -348,11 +348,12 @@ def build_verify_page() -> str:
       <input id="fileInput" type="file" accept=".md,.txt" style="display:none" />
     </div>
 
-    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:16px;font-size:12px;">
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px;font-size:12px;">
       <input id="fpInput" type="text" placeholder="Optional: paste author fingerprint (e.g. 71b2-c021-6f5b-2f88)" style="flex:1;min-width:220px;background:var(--surface);color:var(--ink);border:1px solid var(--border);padding:5px 8px;font-size:12px;font-family:inherit;outline:none;" />
       <button id="keyUploadBtn" class="theme-btn" style="padding:5px 10px;font-size:12px;">Load key .json</button>
       <input id="keyFileInput" type="file" accept=".json" style="display:none" />
     </div>
+    <div style="font-size:11px;color:var(--ink-2);margin-bottom:16px;">Authors get their fingerprint or <code>.json</code> key via the <strong>Key</strong> button in <code>git holograph serve</code> (or <code>git holograph pubkey</code>) — works for both software and hardware keys.</div>
 
     <div id="identityBadge" style="display:none;font-size:12px;padding:8px 12px;border:1px solid var(--border);background:var(--surface-alt);color:var(--ink);margin-bottom:16px;"></div>
     <div id="widgetHost" style="margin-bottom:24px;"></div>
