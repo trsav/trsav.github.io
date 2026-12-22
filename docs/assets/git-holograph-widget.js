@@ -1,5 +1,5 @@
 /**
- * git-holograph-widget.js — Zero-dependency drop-in web colophon & replay widget.
+ * git-holograph-widget.js - Zero-dependency drop-in web colophon & replay widget.
  *
  * Usage (any webpage):
  *   <div data-git-holograph="path/to/essay.proof.md"></div>
@@ -61,6 +61,9 @@
         text_sha256: colophon.text_sha256,
         version: colophon.version,
       };
+      if (colophon.platform_attest) {
+        payload.platform_attest = colophon.platform_attest;
+      }
       if (colophon.session_start) {
         payload.session_start = colophon.session_start;
       }
@@ -113,6 +116,9 @@
     const s = colophon.stats || {};
     const secs = ((s.duration_ms || 0) / 1000).toFixed(1);
     const dwell = s.median_dwell_ms ? ` · ${s.median_dwell_ms}ms dwell` : "";
+    const drand = (s.drand_start_round && s.drand_end_round && s.drand_end_round !== s.drand_start_round)
+      ? ` · drand#${s.drand_start_round}..${s.drand_end_round}`
+      : (s.drand_start_round ? ` · drand#${s.drand_start_round}` : "");
 
     shadow.innerHTML = `
       <style>
@@ -131,7 +137,7 @@
       <div class="box">
         <div class="row">
           <span><strong>${s.keystrokes || 0}</strong> keystrokes · <strong>${s.deletions || 0}</strong> deletions · <strong>${s.pastes || 0}</strong> pastes${dwell} · <strong>${secs}s</strong></span>
-          <span>${(colophon.commit || "").slice(0, 8)} · fp:${colophon.fingerprint || ""} · ${ok ? "verified" : "invalid"}</span>
+          <span>${(colophon.commit || "").slice(0, 8)} · fp:${colophon.fingerprint || ""}${drand} · ${ok ? "verified" : "invalid"}</span>
         </div>
         <canvas width="640" height="40"></canvas>
         ${events.length ? `<div class="bar"><span>Replay</span><input type="range" min="0" max="${events.length}" value="${events.length}" /></div><div class="replay"></div>` : ""}
