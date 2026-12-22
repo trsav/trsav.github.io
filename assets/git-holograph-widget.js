@@ -61,6 +61,9 @@
         text_sha256: colophon.text_sha256,
         version: colophon.version,
       };
+      if (colophon.tsa_anchors && colophon.tsa_anchors.length) {
+        payload.tsa_anchors = colophon.tsa_anchors;
+      }
       const data = new TextEncoder().encode(canonicalJson(payload));
       // Convert DER signature to IEEE P1363 (r||s 64 bytes) for WebCrypto
       const der = b64ToBytes(colophon.signature);
