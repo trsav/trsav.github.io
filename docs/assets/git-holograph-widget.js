@@ -106,11 +106,29 @@
     return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
   }
 
+  async function computeFingerprint(pubkeyPem, pqPubkeyStr) {
+    try {
+      const pemBytes = new TextEncoder().encode((pubkeyPem || "").trim());
+      const pqB64 = (pqPubkeyStr || "").includes(":") ? pqPubkeyStr.split(":").slice(1).join(":") : (pqPubkeyStr || "");
+      const pqBytes = pqB64 ? b64ToBytes(pqB64) : new Uint8Array(0);
+      const combined = new Uint8Array(pemBytes.length + pqBytes.length);
+      combined.set(pemBytes, 0);
+      combined.set(pqBytes, pemBytes.length);
+      const buf = await crypto.subtle.digest("SHA-256", combined);
+      const h = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+      return `${h.slice(0, 4)}-${h.slice(4, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}`;
+    } catch {
+      return "";
+    }
+  }
+
   async function renderWidget(host, colophon, textPart) {
     const shadow = host.attachShadow({ mode: "open" });
     const sigOk = await verifyEcdsa(colophon);
     const textOk = textPart !== null ? (await sha256Hex(textPart)) === colophon.text_sha256 : true;
-    const ok = sigOk && textOk;
+    const computedFp = await computeFingerprint(colophon.pubkey, colophon.pq_pubkey);
+    const fpOk = !colophon.fingerprint || computedFp === colophon.fingerprint;
+    const ok = sigOk && textOk && fpOk;
     const seismo = colophon.seismograph ? await zlibDecompress(colophon.seismograph) : [];
     const events = colophon.events_gz ? await zlibDecompress(colophon.events_gz) : [];
     const s = colophon.stats || {};
@@ -137,7 +155,7 @@
       <div class="box">
         <div class="row">
           <span><strong>${s.keystrokes || 0}</strong> keystrokes · <strong>${s.deletions || 0}</strong> deletions · <strong>${s.pastes || 0}</strong> pastes${dwell} · <strong>${secs}s</strong></span>
-          <span>${(colophon.commit || "").slice(0, 8)} · fp:${colophon.fingerprint || ""}${drand} · ${ok ? "verified" : "invalid"}</span>
+          <span>${(colophon.commit || "").slice(0, 8)} · fp:${computedFp}${drand} · ${ok ? "verified" : "invalid"}</span>
         </div>
         <canvas width="640" height="40"></canvas>
         ${events.length ? `<div class="bar"><span>Replay</span><input type="range" min="0" max="${events.length}" value="${events.length}" /></div><div class="replay"></div>` : ""}
@@ -145,28 +163,40 @@
     `;
 
     const canvas = shadow.querySelector("canvas");
-    const ctx = canvas.getContext("2d");
-    const w = canvas.width, h = canvas.height, mid = h / 2;
-    ctx.fillStyle = "#111111";
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = "#2b2b2b";
-    ctx.beginPath(); ctx.moveTo(0, mid); ctx.lineTo(w, mid); ctx.stroke();
+    function drawCanvas() {
+      const cs = getComputedStyle(host);
+      const cBg = cs.getPropertyValue("--bg").trim() || "#111111";
+      const cRule = cs.getPropertyValue("--rule").trim() || cs.getPropertyValue("--border").trim() || "#333333";
+      const cInk = cs.getPropertyValue("--ink").trim() || "#eeeeee";
+      const cMuted = cs.getPropertyValue("--ink-2").trim() || "#888888";
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width, h = canvas.height, mid = h / 2;
+      ctx.fillStyle = cBg;
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = cRule;
+      ctx.beginPath(); ctx.moveTo(0, mid); ctx.lineTo(w, mid); ctx.stroke();
 
-    const totalDt = seismo.reduce((a, b) => a + Math.min(b[0], 3000), 0) || 1;
-    let acc = 0;
-    for (const [dt, op] of seismo) {
-      acc += Math.min(dt, 3000);
-      const x = (acc / totalDt) * (w - 8) + 4;
-      if (op === 1) {
-        ctx.strokeStyle = "#e0e0e0";
-        ctx.beginPath(); ctx.moveTo(x, mid); ctx.lineTo(x, mid - 12); ctx.stroke();
-      } else if (op === -1) {
-        ctx.strokeStyle = "#7a7a7a";
-        ctx.beginPath(); ctx.moveTo(x, mid); ctx.lineTo(x, mid + 12); ctx.stroke();
-      } else if (op === 2) {
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(x - 2, 4, 4, h - 8);
+      const totalDt = seismo.reduce((a, b) => a + Math.min(b[0], 3000), 0) || 1;
+      let acc = 0;
+      for (const [dt, op] of seismo) {
+        acc += Math.min(dt, 3000);
+        const x = (acc / totalDt) * (w - 8) + 4;
+        if (op === 1) {
+          ctx.strokeStyle = cInk;
+          ctx.beginPath(); ctx.moveTo(x, mid); ctx.lineTo(x, mid - 12); ctx.stroke();
+        } else if (op === -1) {
+          ctx.strokeStyle = cMuted;
+          ctx.beginPath(); ctx.moveTo(x, mid); ctx.lineTo(x, mid + 12); ctx.stroke();
+        } else if (op === 2) {
+          ctx.fillStyle = cInk;
+          ctx.fillRect(x - 2, 4, 4, h - 8);
+        }
       }
+    }
+    drawCanvas();
+    new MutationObserver(drawCanvas).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    if (window.matchMedia) {
+      window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", drawCanvas);
     }
 
     const range = shadow.querySelector('input[type="range"]');

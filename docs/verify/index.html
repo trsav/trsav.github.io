@@ -177,7 +177,7 @@
       <button id="keyUploadBtn" class="theme-btn" style="padding:5px 10px;font-size:12px;">Load key .json</button>
       <input id="keyFileInput" type="file" accept=".json" style="display:none" />
     </div>
-    <div style="font-size:11px;color:var(--ink-2);margin-bottom:16px;">Authors get their fingerprint or <code>.json</code> key via the <strong>Key</strong> button in <code>git holograph serve</code> (or <code>git holograph pubkey</code>) — works for both software and hardware keys.</div>
+    <div style="font-size:11px;color:var(--ink-2);margin-bottom:16px;">Authors get their fingerprint or <code>.json</code> key via the <strong>Key</strong> button in <code>git holograph serve</code> (or <code>git holograph pubkey</code>), for both software and hardware keys.</div>
 
     <div id="identityBadge" style="display:none;font-size:12px;padding:8px 12px;border:1px solid var(--border);background:var(--surface-alt);color:var(--ink);margin-bottom:16px;"></div>
     <div id="widgetHost" style="margin-bottom:24px;"></div>
@@ -198,19 +198,55 @@
       let siteIdentity = null;
       let customIdentity = null;
       let lastColophon = null;
+      let lastComputedFp = "";
+
+      function b64ToBytes(b64) {
+        const bin = atob(b64);
+        const arr = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        return arr;
+      }
+
+      async function computeFingerprint(pubkeyPem, pqPubkeyStr) {
+        try {
+          const pemBytes = new TextEncoder().encode((pubkeyPem || "").trim());
+          const pqB64 = (pqPubkeyStr || "").includes(":") ? pqPubkeyStr.split(":").slice(1).join(":") : (pqPubkeyStr || "");
+          const pqBytes = pqB64 ? b64ToBytes(pqB64) : new Uint8Array(0);
+          const combined = new Uint8Array(pemBytes.length + pqBytes.length);
+          combined.set(pemBytes, 0);
+          combined.set(pqBytes, pemBytes.length);
+          const buf = await crypto.subtle.digest("SHA-256", combined);
+          const h = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+          return `${h.slice(0, 4)}-${h.slice(4, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}`;
+        } catch {
+          return "";
+        }
+      }
+
+      function keysMatch(colophon, keyObj, computedFp) {
+        if (!keyObj || !keyObj.pubkey) return false;
+        const pkMatch = (keyObj.pubkey || "").trim() === (colophon.pubkey || "").trim();
+        const pqMatch = !keyObj.pq_pubkey || keyObj.pq_pubkey === colophon.pq_pubkey;
+        const fpMatch = !keyObj.fingerprint || keyObj.fingerprint === computedFp;
+        return pkMatch && pqMatch && fpMatch;
+      }
 
       fetch("/.well-known/git-holograph.json").then(r => r.ok ? r.json() : null).then(d => { siteIdentity = d; updateIdentityBadge(); }).catch(() => {});
 
       function updateIdentityBadge() {
-        if (!lastColophon || !lastColophon.fingerprint) { badgeEl.style.display = "none"; return; }
-        const fp = lastColophon.fingerprint;
+        if (!lastColophon || !lastComputedFp) { badgeEl.style.display = "none"; return; }
+        const fp = lastComputedFp;
         const manualFp = fpInput.value.trim().replace(/^fp:/i, "");
         badgeEl.style.display = "block";
-        if (customIdentity && customIdentity.fingerprint) {
-          if (fp === customIdentity.fingerprint) {
-            badgeEl.innerHTML = `<strong>■ Identity matched:</strong> <code>fp:${fp}</code> matches uploaded key (${customIdentity.author || "author"}).`;
+        if (lastColophon.fingerprint && lastColophon.fingerprint !== fp) {
+          badgeEl.innerHTML = `<strong>× Spoofed fingerprint:</strong> proof claims <code>fp:${lastColophon.fingerprint}</code>, actual signing key hashes to <code>fp:${fp}</code>.`;
+          return;
+        }
+        if (customIdentity && customIdentity.pubkey) {
+          if (keysMatch(lastColophon, customIdentity, fp)) {
+            badgeEl.innerHTML = `<strong>■ Identity matched:</strong> <code>fp:${fp}</code> matches uploaded key (${customIdentity.author || "author"}, full key match).`;
           } else {
-            badgeEl.innerHTML = `<strong>× Key mismatch:</strong> signed by <code>fp:${fp}</code>, uploaded key is <code>fp:${customIdentity.fingerprint}</code>.`;
+            badgeEl.innerHTML = `<strong>× Key mismatch:</strong> signed by <code>fp:${fp}</code>, does not match uploaded key.`;
           }
         } else if (manualFp) {
           if (fp === manualFp) {
@@ -218,10 +254,10 @@
           } else {
             badgeEl.innerHTML = `<strong>× Fingerprint mismatch:</strong> signed by <code>fp:${fp}</code>, expected <code>fp:${manualFp}</code>.`;
           }
-        } else if (siteIdentity && fp === siteIdentity.fingerprint) {
+        } else if (siteIdentity && keysMatch(lastColophon, siteIdentity, fp)) {
           badgeEl.innerHTML = `<strong>■ Identity matched:</strong> <code>fp:${fp}</code> matches <code>sav.phd/.well-known/git-holograph.json</code> (${siteIdentity.author}).`;
         } else {
-          badgeEl.innerHTML = `<strong>□ Unverified author:</strong> signed by <code>fp:${fp}</code> — paste a fingerprint or load an author's <code>.json</code> key to verify identity.`;
+          badgeEl.innerHTML = `<strong>□ Unverified author:</strong> signed by <code>fp:${fp}</code> - paste a fingerprint or load an author's <code>.json</code> key to verify identity.`;
         }
       }
 
@@ -259,14 +295,16 @@
         badgeEl.style.display = "none";
         previewEl.style.display = "block";
         lastColophon = null;
+        lastComputedFp = "";
 
         if (!content.includes(marker)) {
-          statusEl.textContent = `${f.name} — no git-holograph proof block found`;
+          statusEl.textContent = `${f.name} - no git-holograph proof block found`;
           previewEl.textContent = content;
           return;
         }
         const [textPart, rest] = content.split(marker);
         lastColophon = JSON.parse(rest.split("\n-->")[0].trim());
+        lastComputedFp = await computeFingerprint(lastColophon.pubkey, lastColophon.pq_pubkey);
         statusEl.textContent = `Loaded ${f.name}`;
         previewEl.textContent = textPart;
         updateIdentityBadge();
