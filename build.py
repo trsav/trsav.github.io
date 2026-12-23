@@ -288,6 +288,41 @@ def page_shell(title: str, body_html: str, extra_head: str = "") -> str:
     .post-list a:hover {{ text-decoration: underline; }}
     .post-date {{ color: var(--ink-3); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }}
     .holograph-wrap {{ margin-top: 32px; }}
+    /* Shared Braun/Vitsoe instrument primitives for /seal/ and /verify/ */
+    .tool-sub {{ color: var(--ink-2); font-size: 15px; margin: 0 0 20px 0; }}
+    .tool-stack {{ display: flex; flex-direction: column; gap: 16px; }}
+    .tool-box {{ border: 1px solid var(--border); background: var(--surface); display: flex; flex-direction: column; }}
+    .tool-bar {{ display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--border); background: var(--surface-alt); font-size: 12px; }}
+    .tool-bar-title {{ font-weight: 500; color: var(--ink); }}
+    .tool-bar-meta {{ font-size: 12px; color: var(--ink-2); }}
+    .tool-row {{ display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }}
+    .tool-body {{ padding: 16px; display: flex; flex-direction: column; gap: 12px; }}
+    .tool-input {{ flex: 1; min-width: 180px; background: var(--surface); color: var(--ink); border: 1px solid var(--border); padding: 5px 8px; font-size: 12px; font-family: inherit; outline: none; }}
+    .tool-input:focus {{ border-color: var(--ink); }}
+    .tool-btn {{ background: var(--surface); color: var(--ink); border: 1px solid var(--border); padding: 4px 10px; font-size: 12px; cursor: pointer; text-decoration: none; font-family: inherit; }}
+    .tool-btn:hover {{ background: var(--surface-alt); border-color: var(--ink); }}
+    .tool-btn.primary {{ background: var(--ink); color: var(--surface); border-color: var(--ink); font-weight: 500; }}
+    .tool-btn.primary:hover {{ opacity: 0.85; }}
+    .tool-btn:disabled {{ opacity: 0.4; cursor: default; }}
+    .tool-note {{ font-size: 12px; color: var(--ink-2); padding: 8px 12px; border-top: 1px solid var(--border); background: var(--surface-alt); }}
+    .tool-drop {{ border: 1px solid var(--ink); background: var(--surface-alt); padding: 20px 16px; text-align: center; cursor: pointer; }}
+    .tool-drop:hover {{ background: var(--surface); }}
+    .tool-textarea {{ width: 100%; min-height: 132px; border: none; background: var(--surface); color: var(--ink); padding: 16px; font-size: 15px; line-height: 1.65; resize: vertical; outline: none; display: block; font-family: inherit; }}
+    .tool-canvas {{ width: 100%; height: 36px; background: var(--surface); border: 1px solid var(--border); display: block; }}
+    .tool-pub {{ padding: 16px; font-size: 15px; line-height: 1.65; outline: none; display: flex; flex-direction: column; gap: 12px; }}
+    .tool-pub h1 {{ font-size: 19px; font-weight: 500; line-height: 1.3; margin: 0; }}
+    .tool-pub h2 {{ font-size: 16px; font-weight: 500; margin: 0; padding: 0; border: none; }}
+    .tool-pub p {{ margin: 0; }}
+    .tool-pub blockquote {{ border-left: 2px solid var(--ink); padding-left: 12px; color: var(--ink-2); margin: 0; }}
+    details.tool-inspect {{ border: 1px solid var(--border); background: var(--surface); font-size: 12px; }}
+    details.tool-inspect summary {{ padding: 8px 12px; cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; color: var(--ink-2); }}
+    details.tool-inspect summary::-webkit-details-marker {{ display: none; }}
+    details.tool-inspect summary strong {{ color: var(--ink); font-weight: 500; }}
+    details.tool-inspect[open] summary {{ border-bottom: 1px solid var(--border); }}
+    .tool-leaves {{ padding: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--ink-2); display: flex; flex-direction: column; gap: 6px; }}
+    .tool-leaf-row {{ display: flex; gap: 12px; align-items: baseline; }}
+    .tool-leaf-hash {{ color: var(--ink); flex-shrink: 0; }}
+    .tool-leaf-text {{ overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }}
     @media (max-width: 860px) {{
       main {{ padding: 24px 18px 48px 18px; }}
       .sidenote {{
@@ -344,33 +379,44 @@ def page_shell(title: str, body_html: str, extra_head: str = "") -> str:
 def build_verify_page() -> str:
     body = """
     <h1>Verify</h1>
-    <p class="subtitle" style="margin-bottom:20px;">Runs client-side using native WebCrypto (SHA-256 + Ed25519). Create a proof in your browser on <a href="/seal/">Seal</a> or from the CLI with <a href="https://github.com/trsav/git-holograph">git-holograph</a>.</p>
+    <p class="tool-sub">Runs client-side with WebCrypto (SHA-256 + Ed25519). Create a proof on <a href="/seal/">Seal</a> or with <a href="https://github.com/trsav/git-holograph">git-holograph</a>.</p>
 
-    <div style="border:1px solid var(--border);background:var(--surface-alt);padding:12px;margin-bottom:12px;display:flex;flex-direction:column;gap:8px;">
-      <div style="font-size:12px;font-weight:500;color:var(--ink);">Verify by URL (Substack, Medium, Ghost, or any blog)</div>
-      <div style="display:flex;flex-wrap:wrap;gap:8px;">
-        <input id="proofUrlInput" type="url" placeholder="Proof URL (https://.../essay.proof.md or .json)" style="flex:1;min-width:220px;background:var(--surface);color:var(--ink);border:1px solid var(--border);padding:5px 8px;font-size:12px;font-family:inherit;outline:none;" />
-        <input id="articleUrlInput" type="url" placeholder="Optional: Published Article URL" style="flex:1;min-width:220px;background:var(--surface);color:var(--ink);border:1px solid var(--border);padding:5px 8px;font-size:12px;font-family:inherit;outline:none;" />
-        <button id="verifyUrlBtn" class="theme-btn" style="padding:5px 12px;font-size:12px;color:var(--ink);border-color:var(--ink);">Verify URL</button>
+    <div class="tool-stack">
+      <div id="dropzone" class="tool-drop">
+        <div style="font-size:15px;font-weight:500;color:var(--ink);margin-bottom:4px;">Drop a .proof.md or .json file here</div>
+        <div id="status" style="font-size:12px;color:var(--ink-2);">Verifies Ed25519 signature, Holograph-Norm-v1 digest, and RFC 6962 paragraph Merkle tree</div>
+        <input id="fileInput" type="file" accept=".md,.txt,.json" style="display:none" />
       </div>
-    </div>
 
-    <div id="dropzone" style="border:1px solid var(--ink);background:var(--surface-alt);padding:20px;text-align:center;cursor:pointer;margin-bottom:12px;">
-      <div style="font-size:13px;font-weight:500;color:var(--ink);margin-bottom:4px;">Or drop a .proof.md / .json file here</div>
-      <div id="status" style="font-size:12px;color:var(--ink-2);">Verifies Ed25519 signature, Holograph-Norm-v1 canonical digest, and RFC 6962 paragraph Merkle tree</div>
-      <input id="fileInput" type="file" accept=".md,.txt,.json" style="display:none" />
-    </div>
+      <section class="tool-box">
+        <div class="tool-bar">
+          <span class="tool-bar-title">Verify by URL</span>
+          <button id="verifyUrlBtn" class="tool-btn primary">Verify</button>
+        </div>
+        <div class="tool-body">
+          <div class="tool-row">
+            <input id="proofUrlInput" class="tool-input" type="url" placeholder="Proof URL (https://.../essay.proof.md or .json)" />
+            <input id="articleUrlInput" class="tool-input" type="url" placeholder="Optional: Published Article URL" />
+          </div>
+        </div>
+      </section>
 
-    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px;font-size:12px;">
-      <input id="fpInput" type="text" placeholder="Optional: paste author pubkey_id (sha256:...)" style="flex:1;min-width:220px;background:var(--surface);color:var(--ink);border:1px solid var(--border);padding:5px 8px;font-size:12px;font-family:inherit;outline:none;" />
-      <button id="keyUploadBtn" class="theme-btn" style="padding:5px 10px;font-size:12px;">Load key .json</button>
-      <input id="keyFileInput" type="file" accept=".json" style="display:none" />
-    </div>
-    <div style="font-size:11px;color:var(--ink-2);margin-bottom:16px;">Authors publish their key at <code>/.well-known/holograph.json</code> (or export via <code>git holograph pubkey</code>). Shareable URLs use <code>#article=&lt;url&gt;&amp;proof=&lt;url&gt;</code>.</div>
+      <section class="tool-box">
+        <div class="tool-bar">
+          <span class="tool-bar-title">Author Identity</span>
+          <button id="keyUploadBtn" class="tool-btn">Load key .json</button>
+          <input id="keyFileInput" type="file" accept=".json" style="display:none" />
+        </div>
+        <div class="tool-body">
+          <input id="fpInput" class="tool-input" type="text" placeholder="Optional: paste author pubkey_id (sha256:...)" />
+        </div>
+        <div class="tool-note">Keys are published at <code>/.well-known/holograph.json</code> or exported via <code>git holograph pubkey</code>.</div>
+      </section>
 
-    <div id="identityBadge" style="display:none;font-size:12px;padding:8px 12px;border:1px solid var(--border);background:var(--surface-alt);color:var(--ink);margin-bottom:16px;"></div>
-    <div id="widgetHost" data-holograph-verifier style="margin-bottom:24px;"></div>
-    <article id="preview" style="white-space:pre-wrap;font-size:15px;line-height:1.65;border-top:1px solid var(--rule);padding-top:20px;display:none;"></article>
+      <div id="identityBadge" class="tool-note" style="display:none;border:1px solid var(--border);color:var(--ink);"></div>
+      <div id="widgetHost" data-holograph-verifier></div>
+      <article id="preview" style="white-space:pre-wrap;font-size:15px;line-height:1.65;border-top:1px solid var(--rule);padding-top:16px;display:none;"></article>
+    </div>
 
     <script src="/assets/git-holograph-widget.js"></script>
     <script>
@@ -524,97 +570,55 @@ def build_verify_page() -> str:
 
 
 def build_seal_page() -> str:
-    extra_css = """
-  <style>
-    main { padding: 32px 24px 64px 24px; }
-    .seal-shell { max-width: 740px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
-    .seal-chassis { border: 1px solid var(--border); background: var(--surface); display: flex; flex-direction: column; }
-    .seal-bar { display: flex; justify-content: space-between; align-items: center; padding: 9px 16px; border-bottom: 1px solid var(--border); background: var(--surface-alt); font-size: 12px; gap: 12px; }
-    .seal-bar-title { font-weight: 500; color: var(--ink); }
-    .seal-bar-note { font-size: 11px; color: var(--ink-2); }
-    .seal-controls { display: flex; gap: 8px; align-items: center; }
-    .seal-btn { background: var(--surface); color: var(--ink); border: 1px solid var(--border); padding: 4px 10px; font-size: 12px; cursor: pointer; text-decoration: none; font-family: inherit; }
-    .seal-btn:hover { background: var(--surface-alt); border-color: var(--ink); }
-    .seal-btn.primary { background: var(--ink); color: var(--surface); border-color: var(--ink); font-weight: 500; }
-    .seal-btn.primary:hover { opacity: 0.85; }
-    .seal-btn:disabled { opacity: 0.4; cursor: default; }
-    .seal-textarea { width: 100%; min-height: 220px; border: none; background: var(--surface); color: var(--ink); padding: 20px 24px; font-size: 15px; line-height: 1.65; resize: vertical; outline: none; display: block; font-family: inherit; }
-    .seal-strip { border-top: 1px solid var(--border); background: var(--surface-alt); padding: 10px 16px; display: flex; flex-direction: column; gap: 8px; }
-    .seal-strip-row { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--ink-2); }
-    .seal-canvas { width: 100%; height: 36px; background: var(--surface); border: 1px solid var(--border); display: block; }
-    .seal-pub { padding: 24px 28px; font-size: 16px; line-height: 1.7; outline: none; display: flex; flex-direction: column; gap: 14px; }
-    .seal-pub h1 { font-size: 22px; font-weight: 500; line-height: 1.25; margin: 0; }
-    .seal-pub h2 { font-size: 17px; font-weight: 500; margin: 0; padding: 0; border: none; }
-    .seal-pub p { margin: 0; }
-    .seal-pub blockquote { border-left: 2px solid var(--ink); padding-left: 14px; color: var(--ink-2); margin: 0; }
-    .seal-colophon { border-top: 1px solid var(--border); padding: 16px 24px; background: var(--surface-alt); }
-    .seal-caption { font-size: 11px; color: var(--ink-2); padding: 8px 16px; border-top: 1px solid var(--border); background: var(--surface); }
-    details.seal-inspect { border: 1px solid var(--border); background: var(--surface); font-size: 12px; }
-    details.seal-inspect summary { padding: 10px 16px; cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; color: var(--ink-2); }
-    details.seal-inspect summary::-webkit-details-marker { display: none; }
-    details.seal-inspect summary strong { color: var(--ink); font-weight: 500; }
-    details.seal-inspect[open] summary { border-bottom: 1px solid var(--border); }
-    .seal-leaves { padding: 12px 16px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: var(--ink-2); display: flex; flex-direction: column; gap: 6px; }
-    .seal-leaf-row { display: flex; gap: 12px; align-items: baseline; }
-    .seal-leaf-hash { color: var(--ink); flex-shrink: 0; }
-    .seal-leaf-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  </style>
-    """
     body = """
-    <div class="seal-shell">
-      <div>
-        <h1>Seal</h1>
-        <p class="subtitle">Runs client-side with native WebCrypto Ed25519. Draft below, seal into a portable <code>.proof.md</code>, and inspect live verification under <a href="https://github.com/trsav/git-holograph/blob/main/SPEC.md">holograph-proof-v1</a>.</p>
-      </div>
+    <h1>Seal</h1>
+    <p class="tool-sub">Runs client-side with WebCrypto (Ed25519). Draft below, seal to <code>.proof.md</code>, or inspect proofs on <a href="/verify/">Verify</a>.</p>
 
-      <section class="seal-chassis">
-        <div class="seal-bar">
-          <span class="seal-bar-title">1. Author Draft</span>
-          <div class="seal-controls">
-            <button id="clearDraftBtn" class="seal-btn">Clear</button>
-            <a id="exportBtn" class="seal-btn" style="display:none" download="draft.proof.md">Export .proof.md</a>
-            <button id="sealBtn" class="seal-btn primary">Seal</button>
+    <div class="tool-stack">
+      <section class="tool-box">
+        <div class="tool-bar">
+          <span class="tool-bar-title">1. Draft</span>
+          <div class="tool-row">
+            <button id="clearDraftBtn" class="tool-btn">Clear</button>
+            <a id="exportBtn" class="tool-btn" style="display:none" download="draft.proof.md">Export .proof.md</a>
+            <button id="sealBtn" class="tool-btn primary">Seal</button>
           </div>
         </div>
-        <textarea id="draft" class="seal-textarea" spellcheck="false"># On Writing by Hand
+        <textarea id="draft" class="tool-textarea" spellcheck="false"># Notes
 
-Good software should disappear behind the work. When an essay is published to Substack, Ghost, or Medium, the platform silently replaces straight quotes with "smart quotes" and converts dashes - breaking any naive SHA-256 hash.
+"Less, but better" - Dieter Rams.
 
-Holograph-Norm-v1 canonicalizes visible blocks into a shared RFC 6962 Merkle tree. Typographic reformatting still verifies as Canonical Match.
-
-Edit a single word in the published copy below to see Partial Match pinpoint the exact modified paragraph.</textarea>
-        <div class="seal-strip">
-          <div class="seal-strip-row">
-            <span>Save-cadence seismograph</span>
+Edit any word below to test paragraph verification.</textarea>
+        <div class="tool-body" style="border-top:1px solid var(--border);background:var(--surface-alt);padding:10px 12px;gap:6px;">
+          <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--ink-2);">
+            <span>Save cadence</span>
             <span id="cpCount">1 checkpoint</span>
           </div>
-          <canvas id="seismo" class="seal-canvas" width="700" height="36"></canvas>
+          <canvas id="seismo" class="tool-canvas" width="632" height="36"></canvas>
         </div>
       </section>
 
-      <section class="seal-chassis">
-        <div class="seal-bar">
-          <span class="seal-bar-title">2. Published HTML</span>
-          <div class="seal-controls">
-            <span class="seal-bar-note">Smart quotes &amp; em-dash applied</span>
-            <button id="resetPubBtn" class="seal-btn">Reset</button>
+      <section class="tool-box">
+        <div class="tool-bar">
+          <span class="tool-bar-title">2. Published HTML</span>
+          <div class="tool-row">
+            <span class="tool-bar-meta">Smart quotes &amp; em-dash</span>
+            <button id="resetPubBtn" class="tool-btn">Reset</button>
           </div>
         </div>
-        <article id="pubArticle" class="seal-pub" contenteditable="true" spellcheck="false"></article>
-        <div class="seal-colophon">
+        <article id="pubArticle" class="tool-pub" contenteditable="true" spellcheck="false"></article>
+        <div class="tool-body" style="border-top:1px solid var(--border);background:var(--surface-alt);padding:12px;">
           <div id="widgetHost"></div>
         </div>
-        <div class="seal-caption">
-          Click any word above and edit it to watch <strong>Canonical Match</strong> degrade to <strong>Partial Match</strong>. Clear Stage 1, paste a block, and seal to see <strong>Single-shot</strong> detection.
-        </div>
+        <div class="tool-note">Edit a word above to see <strong>Partial Match</strong>. Clear Draft, paste text, and seal to see <strong>Single-shot</strong>.</div>
       </section>
 
-      <details class="seal-inspect">
+      <details class="tool-inspect">
         <summary>
           <span><strong>Paragraph Merkle Tree</strong> (Holograph-Merkle-v1)</span>
           <span id="merkleRoot">merkle: ...</span>
         </summary>
-        <div id="leafList" class="seal-leaves"></div>
+        <div id="leafList" class="tool-leaves"></div>
       </details>
     </div>
 
@@ -689,9 +693,9 @@ Edit a single word in the published copy below to see Partial Match pinpoint the
         const digest = await Core.digestBlocks(blocks.map((b) => b.norm));
         merkleRootEl.textContent = `${blocks.length} blocks · ${digest.merkle_root.slice(0, 14)}`;
         leafListEl.innerHTML = blocks.map((b, i) => `
-          <div class="seal-leaf-row">
-            <span class="seal-leaf-hash">[${i}] ${digest.block_hashes[i].slice(0, 14)}</span>
-            <span class="seal-leaf-text">${Core.escapeHtml(b.norm)}</span>
+          <div class="tool-leaf-row">
+            <span class="tool-leaf-hash">[${i}] ${digest.block_hashes[i].slice(0, 14)}</span>
+            <span class="tool-leaf-text">${Core.escapeHtml(b.norm)}</span>
           </div>
         `).join("");
         return digest;
@@ -776,7 +780,7 @@ Edit a single word in the published copy below to see Partial Match pinpoint the
           pubArticleEl.innerHTML = markdownToSmartHtml(rawText);
           await verifyPublishedPane();
         } catch (e) {
-          widgetHost.innerHTML = `<div style="font-size:12px;color:var(--ink-2)">WebCrypto Ed25519 requires a modern browser over HTTPS (${e.message}).</div>`;
+          widgetHost.innerHTML = `<div style="font-size:12px;color:var(--ink-2)">WebCrypto Ed25519 requires a modern browser over HTTPS (${Core.escapeHtml(e.message)}).</div>`;
         } finally {
           sealBtn.disabled = false;
         }
@@ -810,7 +814,7 @@ Edit a single word in the published copy below to see Partial Match pinpoint the
       sealDraft();
     </script>
     """
-    return page_shell("Seal", body, extra_head=extra_css)
+    return page_shell("Seal", body)
 
 
 def build_rss(posts: List[Dict[str, Any]]) -> str:
