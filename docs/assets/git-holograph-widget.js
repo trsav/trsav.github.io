@@ -35,6 +35,108 @@
 
   const utf8Encoder = new TextEncoder();
 
+  function escapeHtml(str) {
+    return String(str == null ? "" : str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function stripYamlFrontmatter(md) {
+    let rest = null;
+    if (md.startsWith("---\r\n")) rest = md.slice(5);
+    else if (md.startsWith("---\n")) rest = md.slice(4);
+    else return md;
+    const lines = rest.split(/\r?\n/);
+    let offset = 0;
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      const nlLen = rest.slice(offset + line.length, offset + line.length + 2).startsWith("\r\n") ? 2 : 1;
+      offset += line.length + nlLen;
+      if (line === "---" || line === "...") {
+        return rest.slice(offset);
+      }
+    }
+    return md;
+  }
+
+  /**
+   * Lightweight Markdown block extractor for client-side .proof.md fallback
+   * (strips YAML frontmatter, images, link URLs, code fences, and inline markers).
+   */
+  function extractBlocksFromMarkdown(md) {
+    const clean = stripYamlFrontmatter(String(md || "")).replace(/\r\n/g, "\n");
+    const lines = clean.split("\n");
+    const blocks = [];
+    let buf = [];
+    let inFence = false;
+    let fenceBuf = [];
+
+    function flushBuf() {
+      if (!buf.length) return;
+      let s = buf.join(" ");
+      // Drop images ![alt](url)
+      s = s.replace(/!\[[^\]]*\]\([^)]*\)/g, "");
+      // Keep link visible text [label](url) -> label
+      s = s.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1");
+      // Strip inline <br> -> space, inline HTML tags, and markdown emphasis/backticks
+      s = s.replace(/<br\s*\/?>/gi, " ");
+      s = s.replace(/`([^`]+)`/g, "$1");
+      s = s.replace(/(\*\*|__|~~|\*|_)/g, "");
+      const norm = normalizeBlock(s);
+      if (norm) blocks.push(norm);
+      buf = [];
+    }
+
+    for (let i = 0; i < lines.length; i++) {
+      const rawLine = lines[i];
+      const trimmed = rawLine.trim();
+      if (inFence) {
+        if (/^(`{3,}|~{3,})\s*$/.test(trimmed)) {
+          const norm = normalizeBlock(fenceBuf.join(" "));
+          if (norm) blocks.push(norm);
+          fenceBuf = [];
+          inFence = false;
+        } else {
+          fenceBuf.push(rawLine);
+        }
+        continue;
+      }
+      if (/^(`{3,}|~{3,})/.test(trimmed)) {
+        flushBuf();
+        inFence = true;
+        fenceBuf = [];
+        continue;
+      }
+      if (trimmed === "" || /^([-*_])\1{2,}$/.test(trimmed)) {
+        flushBuf();
+        continue;
+      }
+      if (/^#{1,6}\s+/.test(trimmed)) {
+        flushBuf();
+        buf.push(trimmed.replace(/^#{1,6}\s+/, ""));
+        flushBuf();
+        continue;
+      }
+      if (/^\s*[-*+]\s+/.test(rawLine) || /^\s*\d+\.\s+/.test(rawLine)) {
+        flushBuf();
+        buf.push(rawLine.replace(/^\s*(?:[-*+]|\d+\.)\s+/, ""));
+        continue;
+      }
+      if (/^\s*>\s?/.test(rawLine)) {
+        const inner = rawLine.replace(/^\s*>\s?/, "");
+        if (inner.trim() === "") flushBuf();
+        else buf.push(inner);
+        continue;
+      }
+      buf.push(trimmed);
+    }
+    flushBuf();
+    return blocks;
+  }
+
   function toHex(bytes) {
     let out = "";
     for (let i = 0; i < bytes.length; i++) {
@@ -275,9 +377,23 @@
       let drandLast = null;
       let drandLastRand = null;
       let drandMonotonic = true;
+      let checkpointsOrdered = true;
+      let prevSeq = null;
+      let prevTs = null;
+      const sealedMs = proof.process && proof.process.sealed_utc ? Date.parse(proof.process.sealed_utc) : NaN;
       let tsaStructOk = true;
       let anchoredCount = 0;
       for (const cp of cps) {
+        if (prevSeq !== null && cp.seq <= prevSeq) checkpointsOrdered = false;
+        prevSeq = cp.seq;
+        if (cp.ts_utc) {
+          const ms = Date.parse(cp.ts_utc);
+          if (!Number.isNaN(ms)) {
+            if (prevTs !== null && ms < prevTs) checkpointsOrdered = false;
+            if (!Number.isNaN(sealedMs) && ms > sealedMs + 5000) checkpointsOrdered = false;
+            prevTs = ms;
+          }
+        }
         let hasAnchor = false;
         if (cp.drand_round != null) {
           hasAnchor = true;
@@ -312,26 +428,36 @@
         sealed_utc: proof.process.sealed_utc
       });
 
-      const key = await getSubtle().importKey(
-        "raw",
-        pubRaw,
-        { name: "Ed25519" },
-        false,
-        ["verify"]
-      );
-      const sigBytes = b64ToBytes(proof.signature.sig_b64);
-      const sigOk = await getSubtle().verify(
-        { name: "Ed25519" },
-        key,
-        sigBytes,
-        utf8Encoder.encode(preimage)
-      );
+      let sigOk = false;
+      let ed25519Unsupported = false;
+      try {
+        const key = await getSubtle().importKey(
+          "raw",
+          pubRaw,
+          { name: "Ed25519" },
+          false,
+          ["verify"]
+        );
+        const sigBytes = b64ToBytes(proof.signature.sig_b64);
+        sigOk = await getSubtle().verify(
+          { name: "Ed25519" },
+          key,
+          sigBytes,
+          utf8Encoder.encode(preimage)
+        );
+      } catch (err) {
+        if (err && (err.name === "NotSupportedError" || String(err).includes("Unrecognized algorithm"))) {
+          ed25519Unsupported = true;
+        }
+      }
       return {
         sig_ok: sigOk,
+        ed25519_unsupported: ed25519Unsupported,
         pubkey_id_ok: pubkeyIdOk,
         computed_pubkey_id: computedId,
         merkle_ok: merkleOk,
         drand_monotonic: drandMonotonic,
+        checkpoints_ordered: checkpointsOrdered,
         tsa_struct_ok: tsaStructOk,
         drand_first: drandFirst,
         drand_first_rand: drandFirstRand,
@@ -341,7 +467,7 @@
         total_checkpoints: cps.length
       };
     } catch {
-      return { sig_ok: false, pubkey_id_ok: false, merkle_ok: false, drand_monotonic: false };
+      return { sig_ok: false, ed25519_unsupported: false, pubkey_id_ok: false, merkle_ok: false, drand_monotonic: false, checkpoints_ordered: false };
     }
   }
 
@@ -375,19 +501,33 @@
   function analyzeProcess(proof, cryptoRes, drandVerified) {
     const cps = (proof.process && proof.process.checkpoints) || [];
     const total = cps.length;
-    const elapsed = (proof.process && proof.process.elapsed_secs) || 0;
     const anchored = cryptoRes.anchored_count || 0;
 
-    if (drandVerified === false || cryptoRes.tsa_struct_ok === false) {
+    if (drandVerified === false || cryptoRes.tsa_struct_ok === false || cryptoRes.checkpoints_ordered === false) {
       return { pill: "Forged Time Anchor", singleShot: false, bulkInsert: false, timeForged: true };
     }
 
-    const singleShot = total <= 1 || (total <= 2 && elapsed < 10 && anchored === 0);
+    // Derive UTC span from signed drand_first..drand_last (30s period) rather than unsigned elapsed_secs
+    const drandSpanSecs = (cryptoRes.drand_first != null && cryptoRes.drand_last != null && cryptoRes.drand_last >= cryptoRes.drand_first)
+      ? (cryptoRes.drand_last - cryptoRes.drand_first) * 30
+      : null;
+
+    let derivedOfflineSecs = (proof.process && proof.process.elapsed_secs) || 0;
+    if (cps.length >= 2 && cps[0].ts_utc && cps[cps.length - 1].ts_utc) {
+      const t0 = Date.parse(cps[0].ts_utc);
+      const t1 = Date.parse(cps[cps.length - 1].ts_utc);
+      if (!Number.isNaN(t0) && !Number.isNaN(t1)) {
+        derivedOfflineSecs = Math.max(0, Math.round((t1 - t0) / 1000));
+      }
+    }
+    const effectiveElapsed = drandSpanSecs != null ? drandSpanSecs : derivedOfflineSecs;
+
+    const singleShot = total <= 1 || (total <= 2 && effectiveElapsed < 10 && anchored === 0);
     const totalAdded = cps.reduce((acc, c) => acc + (c.delta_added || 0), 0);
     const maxLaterAdd = cps.slice(1).reduce((m, c) => Math.max(m, c.delta_added || 0), 0);
     const bulkInsert = !singleShot && totalAdded >= 200 && maxLaterAdd > totalAdded * 0.6;
 
-    const spanStr = formatSpan(elapsed);
+    const spanStr = formatSpan(effectiveElapsed);
     let pill;
     if (singleShot) {
       pill = `Single-shot · ${spanStr}`;
@@ -413,7 +553,7 @@
   async function verifyDocument(proof, opts) {
     const o = opts || {};
     const cryptoRes = await verifyEd25519Proof(proof);
-    const cryptoOk = !!(cryptoRes.sig_ok && cryptoRes.pubkey_id_ok && cryptoRes.merkle_ok && cryptoRes.drand_monotonic);
+    const cryptoOk = !!(cryptoRes.sig_ok && cryptoRes.pubkey_id_ok && cryptoRes.merkle_ok && cryptoRes.drand_monotonic && cryptoRes.checkpoints_ordered);
 
     let contentLevel = "verified_proof";
     let contentPill = "Proof Intact";
@@ -432,10 +572,12 @@
       }
     }
 
-    if (!rawMatched && (o.domRoot || Array.isArray(o.blocks))) {
+    if (!rawMatched && (o.domRoot || Array.isArray(o.blocks) || typeof o.rawText === "string")) {
       const domBlocks = o.domRoot
         ? extractBlocksFromDom(o.domRoot)
-        : o.blocks.map((t) => ({ text: normalizeBlock(t), element: null })).filter((b) => b.text.length > 0);
+        : Array.isArray(o.blocks)
+          ? o.blocks.map((t) => ({ text: normalizeBlock(t), element: null })).filter((b) => b.text.length > 0)
+          : extractBlocksFromMarkdown(o.rawText).map((t) => ({ text: t, element: null }));
       const digest = await digestBlocks(domBlocks.map((b) => b.text));
 
       if (digest.canonical_sha256 === proof.content.canonical_sha256) {
@@ -462,9 +604,6 @@
           contentPill = "Content Mismatch";
         }
       }
-    } else if (!rawMatched && typeof o.rawText === "string") {
-      contentLevel = "mismatch";
-      contentPill = "Content Mismatch";
     }
 
     const drandVerified = o.checkDrand === false
@@ -487,9 +626,11 @@
       } catch {}
     }
 
-    const identityPill = !cryptoOk
-      ? "Invalid Signature"
-      : (verifiedDomain ? `Signed by ${verifiedDomain}` : "Ed25519 Author Key");
+    const identityPill = cryptoRes.ed25519_unsupported
+      ? "Unsupported Browser (Ed25519)"
+      : !cryptoOk
+        ? "Invalid Signature"
+        : (verifiedDomain ? `Signed by ${verifiedDomain}` : "Ed25519 Author Key");
 
     return {
       ok: cryptoOk && !proc.timeForged && (contentLevel === "exact" || contentLevel === "canonical" || contentLevel === "verified_proof"),
@@ -516,12 +657,18 @@
     if (trimmed.startsWith("{")) {
       return { rawText: null, proof: JSON.parse(trimmed) };
     }
-    const marker = `\n\n---\n<!-- ${SPEC}\n`;
-    const idx = txt.indexOf(marker);
+    const lfMarker = `\n\n---\n<!-- ${SPEC}\n`;
+    const crlfMarker = `\r\n\r\n---\r\n<!-- ${SPEC}\r\n`;
+    let idx = txt.indexOf(lfMarker);
+    let mLen = lfMarker.length;
+    if (idx === -1) {
+      idx = txt.indexOf(crlfMarker);
+      mLen = crlfMarker.length;
+    }
     if (idx !== -1) {
       const rawText = txt.slice(0, idx);
-      const rest = txt.slice(idx + marker.length);
-      const jsonStr = rest.split("\n-->")[0].trim();
+      const rest = txt.slice(idx + mLen);
+      const jsonStr = rest.split("\r\n-->")[0].split("\n-->")[0].trim();
       return { rawText, proof: JSON.parse(jsonStr) };
     }
     return { rawText: txt, proof: null };
@@ -642,14 +789,14 @@
       </style>
       <div class="box${res.ok ? "" : " warn"}">
         <div class="pills">
-          <span class="pill strong">${res.content_pill}</span>
-          <span class="pill${res.single_shot || res.bulk_insert || res.time_forged ? " strong" : ""}">${res.time_pill}</span>
-          <span class="pill">${res.identity_pill}</span>
+          <span class="pill strong">${escapeHtml(res.content_pill)}</span>
+          <span class="pill${res.single_shot || res.bulk_insert || res.time_forged ? " strong" : ""}">${escapeHtml(res.time_pill)}</span>
+          <span class="pill">${escapeHtml(res.identity_pill)}</span>
         </div>
         <canvas width="640" height="42"></canvas>
         <div class="meta">
-          <span><strong>${authorName}</strong> · ${shortId} · ${cps.length} checkpoints · ${proof.content.block_count} paragraphs</span>
-          <span>${drandInfo ? drandInfo + " · " : ""}${proof.process.sealed_utc}</span>
+          <span><strong>${escapeHtml(authorName)}</strong> · ${escapeHtml(shortId)} · ${cps.length} checkpoints · ${Number(proof.content.block_count) || 0} paragraphs</span>
+          <span>${drandInfo ? escapeHtml(drandInfo) + " · " : ""}${escapeHtml(proof.process.sealed_utc)}</span>
         </div>
       </div>
     `;
@@ -760,7 +907,10 @@
     NORM_VERSION,
     SIGN_PREIMAGE_VERSION,
     normalizeBlock,
+    stripYamlFrontmatter,
+    extractBlocksFromMarkdown,
     extractBlocksFromDom,
+    escapeHtml,
     leafHash,
     nodeHash,
     merkleTreeHash,

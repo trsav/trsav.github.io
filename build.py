@@ -402,28 +402,29 @@ def build_verify_page() -> str:
 
       function updateIdentityBadge() {
         if (!lastProof || !lastComputedId) { badgeEl.style.display = "none"; return; }
+        const esc = Core.escapeHtml;
         const id = lastComputedId;
         const shortId = id.replace("sha256:", "").slice(0, 16);
         const manual = fpInput.value.trim();
         badgeEl.style.display = "block";
         if (lastProof.author.pubkey_id !== id) {
-          badgeEl.innerHTML = `<strong>× Spoofed pubkey_id:</strong> proof claims <code>${lastProof.author.pubkey_id}</code>, actual Ed25519 key hashes to <code>${id}</code>.`;
+          badgeEl.innerHTML = `<strong>× Spoofed pubkey_id:</strong> proof claims <code>${esc(lastProof.author.pubkey_id)}</code>, actual Ed25519 key hashes to <code>${esc(id)}</code>.`;
           return;
         }
         if (customIdentity && customIdentity.pubkey_ed25519) {
           badgeEl.innerHTML = keyMatches(lastProof, customIdentity, id)
-            ? `<strong>■ Identity matched:</strong> <code>${shortId}</code> matches uploaded Ed25519 key (${customIdentity.name || "author"}).`
-            : `<strong>× Key mismatch:</strong> signed by <code>${shortId}</code>, does not match uploaded key.`;
+            ? `<strong>■ Identity matched:</strong> <code>${esc(shortId)}</code> matches uploaded Ed25519 key (${esc(customIdentity.name || "author")}).`
+            : `<strong>× Key mismatch:</strong> signed by <code>${esc(shortId)}</code>, does not match uploaded key.`;
         } else if (manual) {
           const clean = manual.replace(/^sha256:/i, "");
           const ok = id === manual || id.replace("sha256:", "").startsWith(clean);
           badgeEl.innerHTML = ok
-            ? `<strong>■ Key ID matched:</strong> <code>${shortId}</code>.`
-            : `<strong>× Key ID mismatch:</strong> signed by <code>${shortId}</code>, expected <code>${manual}</code>.`;
+            ? `<strong>■ Key ID matched:</strong> <code>${esc(shortId)}</code>.`
+            : `<strong>× Key ID mismatch:</strong> signed by <code>${esc(shortId)}</code>, expected <code>${esc(manual)}</code>.`;
         } else if (siteIdentity && keyMatches(lastProof, siteIdentity, id)) {
-          badgeEl.innerHTML = `<strong>■ Identity matched:</strong> <code>${shortId}</code> matches <code>sav.phd/.well-known/holograph.json</code> (${siteIdentity.name || "author"}).`;
+          badgeEl.innerHTML = `<strong>■ Identity matched:</strong> <code>${esc(shortId)}</code> matches <code>sav.phd/.well-known/holograph.json</code> (${esc(siteIdentity.name || "author")}).`;
         } else {
-          badgeEl.innerHTML = `<strong>□ Author key:</strong> Ed25519 <code>${shortId}</code> - paste a pubkey_id or load an author's <code>.json</code> key to verify identity.`;
+          badgeEl.innerHTML = `<strong>□ Author key:</strong> Ed25519 <code>${esc(shortId)}</code> - paste a pubkey_id or load an author's <code>.json</code> key to verify identity.`;
         }
       }
 
@@ -639,31 +640,22 @@ Edit a single word in the published copy below to see Partial Match pinpoint the
       let currentKeyPair = null;
 
       function markdownToBlocks(md) {
-        const chunks = md.replace(/\\r\\n/g, "\\n").split(/\\n\\s*\\n/);
-        const out = [];
-        for (const raw of chunks) {
-          const stripped = raw
-            .replace(/^\\s{0,3}#{1,6}\\s+/, "")
-            .replace(/^\\s*>\\s?/gm, "")
-            .replace(/^\\s*[-*+]\\s+/gm, "");
-          const norm = Core.normalizeBlock(stripped);
-          if (norm) out.push({ raw: raw.trim(), norm });
-        }
-        return out;
+        return Core.extractBlocksFromMarkdown(md).map((norm) => ({ norm }));
       }
 
       function markdownToSmartHtml(md) {
-        const chunks = md.replace(/\\r\\n/g, "\\n").split(/\\n\\s*\\n/);
+        const clean = Core.stripYamlFrontmatter(md);
+        const chunks = clean.replace(/\\r\\n/g, "\\n").split(/\\n\\s*\\n/);
         return chunks.map((chunk) => {
           const t = chunk.trim();
           if (!t) return "";
-          const fmt = t
+          const fmt = Core.escapeHtml(t)
             .replace(/ - /g, " \\u2014 ")
-            .replace(/"([^"]+)"/g, "\\u201c$1\\u201d")
-            .replace(/'/g, "\\u2019");
+            .replace(/&quot;([^&]+)&quot;/g, "\\u201c$1\\u201d")
+            .replace(/&#39;/g, "\\u2019");
           if (fmt.startsWith("# ")) return `<h1>${fmt.slice(2)}</h1>`;
           if (fmt.startsWith("## ")) return `<h2>${fmt.slice(3)}</h2>`;
-          if (fmt.startsWith("> ")) return `<blockquote><p>${fmt.slice(2)}</p></blockquote>`;
+          if (fmt.startsWith("&gt; ")) return `<blockquote><p>${fmt.slice(5)}</p></blockquote>`;
           return `<p>${fmt}</p>`;
         }).join("\\n");
       }
@@ -699,7 +691,7 @@ Edit a single word in the published copy below to see Partial Match pinpoint the
         leafListEl.innerHTML = blocks.map((b, i) => `
           <div class="seal-leaf-row">
             <span class="seal-leaf-hash">[${i}] ${digest.block_hashes[i].slice(0, 14)}</span>
-            <span class="seal-leaf-text">${b.norm.replace(/</g, "&lt;")}</span>
+            <span class="seal-leaf-text">${Core.escapeHtml(b.norm)}</span>
           </div>
         `).join("");
         return digest;
