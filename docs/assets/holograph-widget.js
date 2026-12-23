@@ -1,6 +1,6 @@
 /**
  * holograph-widget.js - Zero-dependency Holograph-Norm-v1, Holograph-Merkle-v1,
- * Holograph-Sign-v1 (Ed25519 WebCrypto), and Shadow DOM colophon verifier.
+ * Holograph-Sign-v1 (Ed25519 WebCrypto), and Shadow DOM verification widget.
  *
  * Discovery modes:
  *   1. <div data-holograph="./essay.proof.md"></div>
@@ -794,7 +794,7 @@
           <span class="pill strong">${escapeHtml(res.content_pill)}</span>
           <span class="pill${res.single_shot || res.bulk_insert || res.time_forged ? " strong" : ""}">${escapeHtml(res.time_pill)}</span>
           <span class="pill">${escapeHtml(res.identity_pill)}</span>
-          <a class="spec-link" href="https://sav.phd/seal/" target="_blank" rel="noopener">holograph-proof-v1</a>
+          <a class="spec-link" href="https://open-holograph.github.io/seal/" target="_blank" rel="noopener">holograph-proof-v1</a>
         </div>
         <canvas width="640" height="42"></canvas>
         <div class="meta">

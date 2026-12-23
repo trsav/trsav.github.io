@@ -354,8 +354,8 @@ def page_shell(title: str, body_html: str, extra_head: str = "") -> str:
     <a class="brand" href="/">{SITE_TITLE}</a>
     <nav>
       <a href="/">Writing</a>
-      <a href="/seal/">Seal</a>
-      <a href="/verify/">Verify</a>
+      <a href="https://open-holograph.github.io/seal/">Seal</a>
+      <a href="https://open-holograph.github.io/verify/">Verify</a>
       <a href="/index.xml">RSS</a>
       <button id="themeBtn" class="theme-btn" title="Cycle theme: System / Light / Dark">System</button>
     </nav>
@@ -1024,15 +1024,31 @@ def main():
     # RSS feed
     (DOCS_DIR / "index.xml").write_text(build_rss(posts), encoding="utf-8")
 
-    # /verify/ client-side verifier
+    def redirect_page(title: str, dest: str) -> str:
+        return (
+            f'<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">'
+            f'<title>{title} - sav.phd</title>'
+            f'<meta http-equiv="refresh" content="0; url={dest}">'
+            f'<link rel="canonical" href="{dest}">'
+            f'<script>location.replace("{dest}" + location.search + location.hash);</script>'
+            f'</head><body><p>Redirecting to <a href="{dest}">{dest}</a>.</p></body></html>\n'
+        )
+
+    # /verify/ redirect to open-holograph.github.io/verify/ (preserves #proof=... hash)
     verify_dir = DOCS_DIR / "verify"
     verify_dir.mkdir(parents=True, exist_ok=True)
-    (verify_dir / "index.html").write_text(build_verify_page(), encoding="utf-8")
+    (verify_dir / "index.html").write_text(
+        redirect_page("Verify", "https://open-holograph.github.io/verify/"),
+        encoding="utf-8",
+    )
 
-    # /seal/ client-side interactive seal & verifier demo
+    # /seal/ redirect to open-holograph.github.io/seal/
     seal_dir = DOCS_DIR / "seal"
     seal_dir.mkdir(parents=True, exist_ok=True)
-    (seal_dir / "index.html").write_text(build_seal_page(), encoding="utf-8")
+    (seal_dir / "index.html").write_text(
+        redirect_page("Seal", "https://open-holograph.github.io/seal/"),
+        encoding="utf-8",
+    )
 
     # Copy all .well-known identity files (holograph.json, etc.)
     wk_dir = ROOT / ".well-known"
