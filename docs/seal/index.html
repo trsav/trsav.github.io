@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Seal — sav.phd</title>
+  <link rel="icon" href="/favicon.ico">
+  <link rel="alternate" type="application/rss+xml" title="sav.phd" href="/index.xml">
+  <style>
+    :root {
+      --bg: #f5f5f5;
+      --surface: #ffffff;
+      --surface-alt: #f5f5f5;
+      --border: #d4d4d4;
+      --rule: #d4d4d4;
+      --ink: #111111;
+      --ink-2: #666666;
+      --ink-3: #666666;
+    }
+    :root[data-theme="dark"] {
+      --bg: #111111;
+      --surface: #191919;
+      --surface-alt: #111111;
+      --border: #333333;
+      --rule: #333333;
+      --ink: #eeeeee;
+      --ink-2: #888888;
+      --ink-3: #888888;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #111111;
+        --surface: #191919;
+        --surface-alt: #111111;
+        --border: #333333;
+        --rule: #333333;
+        --ink: #eeeeee;
+        --ink-2: #888888;
+        --ink-3: #888888;
+      }
+    }
+    * { box-sizing: border-box; border-radius: 0; }
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Helvetica Neue", Helvetica, Arial, -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 15px;
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+    header {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 18px 24px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+    header a { color: var(--ink); text-decoration: none; }
+    .brand { font-weight: 600; font-size: 16px; letter-spacing: -0.02em; }
+    nav { display: flex; gap: 16px; align-items: center; font-size: 12px; }
+    nav a { color: var(--ink-2); }
+    nav a:hover { color: var(--ink); text-decoration: underline; }
+    .theme-btn {
+      background: var(--surface-alt);
+      color: var(--ink-2);
+      border: 1px solid var(--border);
+      padding: 2px 7px;
+      font-size: 11px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .theme-btn:hover { color: var(--ink); border-color: var(--ink); }
+    main {
+      max-width: 980px;
+      margin: 0 auto 48px auto;
+      padding: 32px 300px 64px 24px;
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      position: relative;
+    }
+    h1 { font-size: 24px; font-weight: 500; line-height: 1.25; margin: 0 0 6px 0; letter-spacing: -0.02em; }
+    h2 { font-size: 17px; font-weight: 500; margin: 28px 0 10px 0; padding-top: 12px; border-top: 1px solid var(--rule); }
+    h3 { font-size: 15px; font-weight: 500; margin: 20px 0 8px 0; }
+    .subtitle { color: var(--ink-2); font-size: 15px; margin: 0 0 6px 0; }
+    .meta { color: var(--ink-3); font-size: 12px; margin: 0 0 24px 0; padding-bottom: 14px; border-bottom: 1px solid var(--rule); }
+    a { color: var(--ink); text-underline-offset: 2px; }
+    img { max-width: 100%; height: auto; display: block; margin: 16px auto; border: 1px solid var(--rule); }
+    .tile-grid {
+      display: grid;
+      gap: 10px;
+      margin: 18px 0;
+      align-items: start;
+    }
+    .tile-grid p { margin: 0; }
+    .tile-grid img { margin: 0; width: 100%; height: auto; }
+    pre { background: var(--surface-alt); border: 1px solid var(--border); padding: 10px 12px; overflow-x: auto; font-size: 12.5px; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.88em; }
+    blockquote { border-left: 2px solid var(--ink); margin: 16px 0; padding: 2px 0 2px 14px; color: var(--ink-2); }
+    .fn-num { font-size: 10px; font-weight: 600; color: var(--ink-2); margin-left: 1px; }
+    .sidenote {
+      float: right;
+      clear: right;
+      margin-right: -276px;
+      width: 248px;
+      margin-top: 2px;
+      margin-bottom: 12px;
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--ink-2);
+      border-left: 1px solid var(--border);
+      padding-left: 10px;
+    }
+    .sidenote-num { font-weight: 600; color: var(--ink); margin-right: 4px; }
+    .margin-block img { margin: 0 0 6px 0; }
+    .margin-block p { margin: 0; }
+    .cleanbox { background: var(--surface-alt); border: 1px solid var(--border); padding: 12px 14px; margin: 20px 0; font-size: 13.5px; color: var(--ink-2); }
+    .cleanbox p { margin: 0; }
+    .post-list { list-style: none; padding: 0; margin: 0; }
+    .post-list li {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 16px;
+      padding: 9px 0;
+      border-bottom: 1px solid var(--rule);
+    }
+    .post-list a { text-decoration: none; font-weight: 500; }
+    .post-list a:hover { text-decoration: underline; }
+    .post-date { color: var(--ink-3); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .holograph-wrap { margin-top: 32px; }
+    @media (max-width: 860px) {
+      main { padding: 24px 18px 48px 18px; }
+      .sidenote {
+        float: none;
+        display: block;
+        width: auto;
+        margin: 8px 0 12px 0;
+        background: var(--surface-alt);
+        padding: 8px 10px;
+      }
+    }
+  </style>
+  
+  <style>
+    main { padding: 32px 24px 64px 24px; }
+    .seal-shell { max-width: 740px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
+    .seal-chassis { border: 1px solid var(--border); background: var(--surface); display: flex; flex-direction: column; }
+    .seal-bar { display: flex; justify-content: space-between; align-items: center; padding: 9px 16px; border-bottom: 1px solid var(--border); background: var(--surface-alt); font-size: 12px; gap: 12px; }
+    .seal-bar-title { font-weight: 500; color: var(--ink); }
+    .seal-bar-note { font-size: 11px; color: var(--ink-2); }
+    .seal-controls { display: flex; gap: 8px; align-items: center; }
+    .seal-btn { background: var(--surface); color: var(--ink); border: 1px solid var(--border); padding: 4px 10px; font-size: 12px; cursor: pointer; text-decoration: none; font-family: inherit; }
+    .seal-btn:hover { background: var(--surface-alt); border-color: var(--ink); }
+    .seal-btn.primary { background: var(--ink); color: var(--surface); border-color: var(--ink); font-weight: 500; }
+    .seal-btn.primary:hover { opacity: 0.85; }
+    .seal-btn:disabled { opacity: 0.4; cursor: default; }
+    .seal-textarea { width: 100%; min-height: 220px; border: none; background: var(--surface); color: var(--ink); padding: 20px 24px; font-size: 15px; line-height: 1.65; resize: vertical; outline: none; display: block; font-family: inherit; }
+    .seal-strip { border-top: 1px solid var(--border); background: var(--surface-alt); padding: 10px 16px; display: flex; flex-direction: column; gap: 8px; }
+    .seal-strip-row { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--ink-2); }
+    .seal-canvas { width: 100%; height: 36px; background: var(--surface); border: 1px solid var(--border); display: block; }
+    .seal-pub { padding: 24px 28px; font-size: 16px; line-height: 1.7; outline: none; display: flex; flex-direction: column; gap: 14px; }
+    .seal-pub h1 { font-size: 22px; font-weight: 500; line-height: 1.25; margin: 0; }
+    .seal-pub h2 { font-size: 17px; font-weight: 500; margin: 0; padding: 0; border: none; }
+    .seal-pub p { margin: 0; }
+    .seal-pub blockquote { border-left: 2px solid var(--ink); padding-left: 14px; color: var(--ink-2); margin: 0; }
+    .seal-colophon { border-top: 1px solid var(--border); padding: 16px 24px; background: var(--surface-alt); }
+    .seal-caption { font-size: 11px; color: var(--ink-2); padding: 8px 16px; border-top: 1px solid var(--border); background: var(--surface); }
+    details.seal-inspect { border: 1px solid var(--border); background: var(--surface); font-size: 12px; }
+    details.seal-inspect summary { padding: 10px 16px; cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; color: var(--ink-2); }
+    details.seal-inspect summary::-webkit-details-marker { display: none; }
+    details.seal-inspect summary strong { color: var(--ink); font-weight: 500; }
+    details.seal-inspect[open] summary { border-bottom: 1px solid var(--border); }
+    .seal-leaves { padding: 12px 16px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: var(--ink-2); display: flex; flex-direction: column; gap: 6px; }
+    .seal-leaf-row { display: flex; gap: 12px; align-items: baseline; }
+    .seal-leaf-hash { color: var(--ink); flex-shrink: 0; }
+    .seal-leaf-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  </style>
+    
+</head>
+<body>
+  <header>
+    <a class="brand" href="/">sav.phd</a>
+    <nav>
+      <a href="/">Writing</a>
+      <a href="/seal/">Seal</a>
+      <a href="/verify/">Verify</a>
+      <a href="/index.xml">RSS</a>
+      <button id="themeBtn" class="theme-btn" title="Cycle theme: System / Light / Dark">System</button>
+    </nav>
+  </header>
+  <main>
+    
+    <div class="seal-shell">
+      <div>
+        <h1>Seal</h1>
+        <p class="subtitle">Runs client-side with native WebCrypto Ed25519. Draft below, seal into a portable <code>.proof.md</code>, and inspect live verification under <a href="https://github.com/trsav/git-holograph/blob/main/SPEC.md">holograph-proof-v1</a>.</p>
+      </div>
+
+      <section class="seal-chassis">
+        <div class="seal-bar">
+          <span class="seal-bar-title">1. Author Draft</span>
+          <div class="seal-controls">
+            <button id="clearDraftBtn" class="seal-btn">Clear</button>
+            <a id="exportBtn" class="seal-btn" style="display:none" download="draft.proof.md">Export .proof.md</a>
+            <button id="sealBtn" class="seal-btn primary">Seal</button>
+          </div>
+        </div>
+        <textarea id="draft" class="seal-textarea" spellcheck="false"># On Writing by Hand
+
+Good software should disappear behind the work. When an essay is published to Substack, Ghost, or Medium, the platform silently replaces straight quotes with "smart quotes" and converts dashes - breaking any naive SHA-256 hash.
+
+Holograph-Norm-v1 canonicalizes visible blocks into a shared RFC 6962 Merkle tree. Typographic reformatting still verifies as Canonical Match.
+
+Edit a single word in the published copy below to see Partial Match pinpoint the exact modified paragraph.</textarea>
+        <div class="seal-strip">
+          <div class="seal-strip-row">
+            <span>Save-cadence seismograph</span>
+            <span id="cpCount">1 checkpoint</span>
+          </div>
+          <canvas id="seismo" class="seal-canvas" width="700" height="36"></canvas>
+        </div>
+      </section>
+
+      <section class="seal-chassis">
+        <div class="seal-bar">
+          <span class="seal-bar-title">2. Published HTML</span>
+          <div class="seal-controls">
+            <span class="seal-bar-note">Smart quotes &amp; em-dash applied</span>
+            <button id="resetPubBtn" class="seal-btn">Reset</button>
+          </div>
+        </div>
+        <article id="pubArticle" class="seal-pub" contenteditable="true" spellcheck="false"></article>
+        <div class="seal-colophon">
+          <div id="widgetHost"></div>
+        </div>
+        <div class="seal-caption">
+          Click any word above and edit it to watch <strong>Canonical Match</strong> degrade to <strong>Partial Match</strong>. Clear Stage 1, paste a block, and seal to see <strong>Single-shot</strong> detection.
+        </div>
+      </section>
+
+      <details class="seal-inspect">
+        <summary>
+          <span><strong>Paragraph Merkle Tree</strong> (Holograph-Merkle-v1)</span>
+          <span id="merkleRoot">merkle: ...</span>
+        </summary>
+        <div id="leafList" class="seal-leaves"></div>
+      </details>
+    </div>
+
+    <script src="/assets/git-holograph-widget.js"></script>
+    <script>
+      const Core = window.HolographCore;
+      const draftEl = document.getElementById("draft");
+      const pubArticleEl = document.getElementById("pubArticle");
+      const clearDraftBtn = document.getElementById("clearDraftBtn");
+      const sealBtn = document.getElementById("sealBtn");
+      const exportBtn = document.getElementById("exportBtn");
+      const resetPubBtn = document.getElementById("resetPubBtn");
+      const leafListEl = document.getElementById("leafList");
+      const merkleRootEl = document.getElementById("merkleRoot");
+      const cpCountEl = document.getElementById("cpCount");
+      const seismoCanvas = document.getElementById("seismo");
+      const widgetHost = document.getElementById("widgetHost");
+
+      let checkpoints = [];
+      let lastLen = draftEl.value.length;
+      let pauseTimer = null;
+      let currentProof = null;
+      let currentKeyPair = null;
+
+      function markdownToBlocks(md) {
+        const chunks = md.replace(/\r\n/g, "\n").split(/\n\s*\n/);
+        const out = [];
+        for (const raw of chunks) {
+          const stripped = raw
+            .replace(/^\s{0,3}#{1,6}\s+/, "")
+            .replace(/^\s*>\s?/gm, "")
+            .replace(/^\s*[-*+]\s+/gm, "");
+          const norm = Core.normalizeBlock(stripped);
+          if (norm) out.push({ raw: raw.trim(), norm });
+        }
+        return out;
+      }
+
+      function markdownToSmartHtml(md) {
+        const chunks = md.replace(/\r\n/g, "\n").split(/\n\s*\n/);
+        return chunks.map((chunk) => {
+          const t = chunk.trim();
+          if (!t) return "";
+          const fmt = t
+            .replace(/ - /g, " \u2014 ")
+            .replace(/"([^"]+)"/g, "\u201c$1\u201d")
+            .replace(/'/g, "\u2019");
+          if (fmt.startsWith("# ")) return `<h1>${fmt.slice(2)}</h1>`;
+          if (fmt.startsWith("## ")) return `<h2>${fmt.slice(3)}</h2>`;
+          if (fmt.startsWith("> ")) return `<blockquote><p>${fmt.slice(2)}</p></blockquote>`;
+          return `<p>${fmt}</p>`;
+        }).join("\n");
+      }
+
+      async function recordCheckpoint() {
+        const text = draftEl.value;
+        const curLen = text.length;
+        const textHash = await Core.sha256Hex(text);
+        if (checkpoints.length && checkpoints[checkpoints.length - 1].text_hash === textHash) return;
+        const added = checkpoints.length === 0 ? curLen : Math.max(0, curLen - lastLen);
+        const removed = checkpoints.length === 0 ? 0 : Math.max(0, lastLen - curLen);
+        lastLen = curLen;
+
+        const prevHash = checkpoints.length ? checkpoints[checkpoints.length - 1].chain_hash : "genesis";
+        const tsMs = Date.now();
+        const chainHash = await Core.sha256Hex(`${prevHash}\n${textHash}\n${tsMs}\n`);
+        checkpoints.push({
+          seq: checkpoints.length,
+          chain_hash: chainHash,
+          text_hash: textHash,
+          ts_utc: new Date(tsMs).toISOString().replace(/\.\d+Z$/, "Z"),
+          delta_added: added,
+          delta_removed: removed
+        });
+        cpCountEl.textContent = `${checkpoints.length} checkpoint${checkpoints.length === 1 ? "" : "s"}`;
+        Core.drawCheckpointSeismograph(seismoCanvas, document.documentElement, checkpoints);
+      }
+
+      async function updateLiveMerkle() {
+        const blocks = markdownToBlocks(draftEl.value);
+        const digest = await Core.digestBlocks(blocks.map((b) => b.norm));
+        merkleRootEl.textContent = `${blocks.length} blocks · ${digest.merkle_root.slice(0, 14)}`;
+        leafListEl.innerHTML = blocks.map((b, i) => `
+          <div class="seal-leaf-row">
+            <span class="seal-leaf-hash">[${i}] ${digest.block_hashes[i].slice(0, 14)}</span>
+            <span class="seal-leaf-text">${b.norm.replace(/</g, "&lt;")}</span>
+          </div>
+        `).join("");
+        return digest;
+      }
+
+      async function verifyPublishedPane() {
+        if (!currentProof) return;
+        pubArticleEl.querySelectorAll("[data-holograph-modified]").forEach((el) => {
+          el.removeAttribute("data-holograph-modified");
+          el.style.borderLeft = "";
+          el.style.paddingLeft = "";
+          el.style.opacity = "";
+          el.title = "";
+        });
+        await Core.renderWidget(widgetHost, currentProof, { domRoot: pubArticleEl, highlightModified: true });
+      }
+
+      async function sealDraft() {
+        sealBtn.disabled = true;
+        try {
+          await recordCheckpoint();
+          if (!currentKeyPair) {
+            currentKeyPair = await crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"]);
+          }
+          const pubRaw = new Uint8Array(await crypto.subtle.exportKey("raw", currentKeyPair.publicKey));
+          const pubB64 = Core.bytesToB64(pubRaw);
+          const pubId = await Core.computePubkeyId(pubB64);
+
+          const rawText = draftEl.value;
+          const rawSha = await Core.sha256Hex(rawText);
+          const digest = await updateLiveMerkle();
+          const startedUtc = checkpoints[0].ts_utc;
+          const sealedUtc = new Date().toISOString().replace(/\.\d+Z$/, "Z");
+          const elapsedSecs = Math.max(0, Math.round((Date.parse(sealedUtc) - Date.parse(startedUtc)) / 1000));
+          const finalChain = checkpoints[checkpoints.length - 1].chain_hash;
+
+          const preimage = Core.signingPreimage({
+            raw_sha256: rawSha,
+            canonical_sha256: digest.canonical_sha256,
+            merkle_root: digest.merkle_root,
+            block_count: digest.block_hashes.length,
+            chain_hash: finalChain,
+            drand_first: null,
+            drand_last: null,
+            sealed_utc: sealedUtc
+          });
+          const sigBuf = await crypto.subtle.sign(
+            { name: "Ed25519" },
+            currentKeyPair.privateKey,
+            new TextEncoder().encode(preimage)
+          );
+          const sigB64 = Core.bytesToB64(new Uint8Array(sigBuf));
+
+          currentProof = {
+            spec: Core.SPEC,
+            author: { name: "author", pubkey_id: pubId, pubkey_ed25519: pubB64 },
+            content: {
+              norm_version: Core.NORM_VERSION,
+              raw_sha256: rawSha,
+              canonical_sha256: digest.canonical_sha256,
+              merkle_root: digest.merkle_root,
+              block_count: digest.block_hashes.length,
+              block_hashes: digest.block_hashes
+            },
+            process: {
+              started_utc: startedUtc,
+              sealed_utc: sealedUtc,
+              elapsed_secs: elapsedSecs,
+              checkpoints: checkpoints.map(({ text_hash, ...cp }) => cp)
+            },
+            signature: {
+              alg: "Ed25519",
+              signed_preimage_version: Core.SIGN_PREIMAGE_VERSION,
+              sig_b64: sigB64
+            }
+          };
+
+          const proofMd = `${rawText}\n\n---\n<!-- ${Core.SPEC}\n${JSON.stringify(currentProof, null, 2)}\n-->\n`;
+          exportBtn.href = URL.createObjectURL(new Blob([proofMd], { type: "text/markdown" }));
+          exportBtn.style.display = "inline-block";
+
+          pubArticleEl.innerHTML = markdownToSmartHtml(rawText);
+          await verifyPublishedPane();
+        } catch (e) {
+          widgetHost.innerHTML = `<div style="font-size:12px;color:var(--ink-2)">WebCrypto Ed25519 requires a modern browser over HTTPS (${e.message}).</div>`;
+        } finally {
+          sealBtn.disabled = false;
+        }
+      }
+
+      draftEl.addEventListener("input", () => {
+        updateLiveMerkle();
+        clearTimeout(pauseTimer);
+        pauseTimer = setTimeout(recordCheckpoint, 900);
+      });
+      clearDraftBtn.addEventListener("click", () => {
+        clearTimeout(pauseTimer);
+        draftEl.value = "";
+        checkpoints = [];
+        lastLen = 0;
+        cpCountEl.textContent = "0 checkpoints";
+        Core.drawCheckpointSeismograph(seismoCanvas, document.documentElement, checkpoints);
+        updateLiveMerkle();
+        draftEl.focus();
+      });
+      pubArticleEl.addEventListener("input", verifyPublishedPane);
+      sealBtn.addEventListener("click", sealDraft);
+      resetPubBtn.addEventListener("click", () => {
+        pubArticleEl.innerHTML = markdownToSmartHtml(draftEl.value);
+        verifyPublishedPane();
+      });
+      new MutationObserver(() => {
+        Core.drawCheckpointSeismograph(seismoCanvas, document.documentElement, checkpoints);
+      }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+
+      sealDraft();
+    </script>
+    
+  </main>
+  <script>
+    (function() {
+      const modes = ["System", "Light", "Dark"];
+      const btn = document.getElementById("themeBtn");
+      function apply(m) {
+        const lower = m.toLowerCase();
+        if (lower === "system") document.documentElement.removeAttribute("data-theme");
+        else document.documentElement.setAttribute("data-theme", lower);
+        btn.textContent = m;
+        localStorage.setItem("sav-theme", m);
+      }
+      const saved = localStorage.getItem("sav-theme") || "System";
+      const norm = modes.find(x => x.toLowerCase() === saved.toLowerCase()) || "System";
+      apply(norm);
+      btn.addEventListener("click", () => {
+        const cur = btn.textContent;
+        apply(modes[(modes.indexOf(cur) + 1) % modes.length]);
+      });
+    })();
+  </script>
+</body>
+</html>
