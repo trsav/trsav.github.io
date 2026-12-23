@@ -327,16 +327,40 @@
     }
   }
 
-  function formatDurationPill(elapsedSecs, anchoredCount, totalCount) {
-    if (!anchoredCount) {
-      return "Offline Seal";
+  function formatSpan(secs) {
+    const s = Math.max(0, Math.round(secs || 0));
+    if (s >= 3600) return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`;
+    if (s >= 60) return `${Math.floor(s / 60)}m`;
+    return `${s}s`;
+  }
+
+  function analyzeProcess(proof, cryptoRes) {
+    const cps = (proof.process && proof.process.checkpoints) || [];
+    const total = cps.length;
+    const elapsed = (proof.process && proof.process.elapsed_secs) || 0;
+    const anchored = cryptoRes.anchored_count || 0;
+
+    // Single-shot: <= 1 checkpoint, or <= 2 checkpoints under 10 seconds with no real drafting span
+    const singleShot = total <= 1 || (total <= 2 && elapsed < 10 && anchored === 0);
+
+    // Detect bulk insert: after initial checkpoint, a single checkpoint adds >200 chars and >60% of all additions
+    const totalAdded = cps.reduce((acc, c) => acc + (c.delta_added || 0), 0);
+    const maxLaterAdd = cps.slice(1).reduce((m, c) => Math.max(m, c.delta_added || 0), 0);
+    const bulkInsert = !singleShot && totalAdded >= 200 && maxLaterAdd > totalAdded * 0.6;
+
+    const spanStr = formatSpan(elapsed);
+    let pill;
+    if (singleShot) {
+      pill = `Single-shot · ${spanStr}`;
+    } else if (!anchored) {
+      pill = `Offline · ${spanStr} (${total} saves${bulkInsert ? ", bulk insert" : ""})`;
+    } else {
+      const notes = [`${total} saves`];
+      if (anchored < total) notes.push("offline gap");
+      if (bulkInsert) notes.push("bulk insert");
+      pill = `UTC Sandwich · ${spanStr} (${notes.join(", ")})`;
     }
-    const mins = Math.max(0, Math.round((elapsedSecs || 0) / 60));
-    const spanStr = mins >= 1 ? `${mins}m elapsed` : `${elapsedSecs || 0}s elapsed`;
-    if (anchoredCount < totalCount) {
-      return `UTC Sandwich (${spanStr}, offline gap)`;
-    }
-    return `UTC Sandwich (${spanStr})`;
+    return { pill, singleShot, bulkInsert };
   }
 
   /**
@@ -402,11 +426,8 @@
       contentPill = "Content Mismatch";
     }
 
-    const timePill = formatDurationPill(
-      proof.process ? proof.process.elapsed_secs : 0,
-      cryptoRes.anchored_count || 0,
-      cryptoRes.total_checkpoints || 0
-    );
+    const proc = analyzeProcess(proof, cryptoRes);
+    const timePill = proc.pill;
 
     let verifiedDomain = null;
     if (cryptoOk && proof.author && proof.author.domain && o.checkDomain !== false && typeof fetch === "function") {
@@ -432,6 +453,8 @@
       content_level: contentLevel,
       content_pill: contentPill,
       time_pill: timePill,
+      single_shot: proc.singleShot,
+      bulk_insert: proc.bulkInsert,
       identity_pill: identityPill,
       verified_domain: verifiedDomain,
       matched_blocks: matchedBlocks,
@@ -574,7 +597,7 @@
       <div class="box${res.ok ? "" : " warn"}">
         <div class="pills">
           <span class="pill strong">${res.content_pill}</span>
-          <span class="pill">${res.time_pill}</span>
+          <span class="pill${res.single_shot || res.bulk_insert ? " strong" : ""}">${res.time_pill}</span>
           <span class="pill">${res.identity_pill}</span>
         </div>
         <canvas width="640" height="42"></canvas>
