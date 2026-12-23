@@ -876,27 +876,57 @@
 
     // 3. Static verifier URL hash mode: #article=<url>&proof=<url>
     const verifierHost = document.querySelector("[data-holograph-verifier]");
-    if (verifierHost && typeof location !== "undefined") {
+    if (verifierHost && !verifierHost.hasAttribute("data-holograph-manual") && typeof location !== "undefined") {
       const params = parseHashVerifierParams(location.hash);
       if (params && params.proof) {
         try {
-          const proofTxt = await fetch(params.proof).then((r) => r.text());
+          const proofTxt = await fetch(params.proof).then((r) => {
+            if (!r.ok) throw new Error(`Proof HTTP ${r.status}`);
+            return r.text();
+          });
           const parsed = parseProofText(proofTxt);
           let domRoot = null;
+          let articleCorsBlocked = false;
           if (params.article) {
-            const artHtml = await fetch(params.article).then((r) => r.text());
-            const doc = new DOMParser().parseFromString(artHtml, "text/html");
-            domRoot = doc.querySelector("article") || doc.body;
+            try {
+              const artHtml = await fetch(params.article).then((r) => {
+                if (!r.ok) throw new Error(`Article HTTP ${r.status}`);
+                return r.text();
+              });
+              const doc = new DOMParser().parseFromString(artHtml, "text/html");
+              domRoot = doc.querySelector("article") || doc.body;
+            } catch {
+              articleCorsBlocked = true;
+            }
           }
           if (parsed.proof) {
-            await renderWidget(verifierHost, parsed.proof, {
+            const widgetBox = document.createElement("div");
+            verifierHost.innerHTML = "";
+            verifierHost.appendChild(widgetBox);
+            await renderWidget(widgetBox, parsed.proof, {
               rawText: domRoot ? null : parsed.rawText,
               domRoot,
               highlightModified: false
             });
+            if (articleCorsBlocked) {
+              const note = document.createElement("div");
+              note.style.cssText = "margin-top:12px;border:1px solid #d4d4d4;padding:12px;font-family:inherit;font-size:12px;";
+              note.innerHTML =
+                `<div style="margin-bottom:8px;font-weight:500;">Article host blocked browser fetch (CORS). Paste the published text below to verify paragraphs against this proof:</div>` +
+                `<textarea style="width:100%;min-height:110px;border:1px solid #d4d4d4;padding:8px;font:inherit;box-sizing:border-box;" placeholder="Paste article text here..."></textarea>`;
+              const ta = note.querySelector("textarea");
+              ta.addEventListener("input", () => {
+                const val = ta.value;
+                renderWidget(widgetBox, parsed.proof, {
+                  rawText: val.trim() ? val : parsed.rawText,
+                  highlightModified: false
+                });
+              });
+              verifierHost.appendChild(note);
+            }
           }
         } catch (e) {
-          verifierHost.textContent = "Unable to fetch remote article/proof (check CORS or upload directly).";
+          verifierHost.textContent = "Unable to fetch remote proof (check CORS or upload directly).";
         }
       }
     }

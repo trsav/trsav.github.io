@@ -448,7 +448,14 @@ def build_verify_page() -> str:
       </section>
 
       <div id="identityBadge" class="tool-note" style="display:none;border:1px solid var(--border);color:var(--ink);"></div>
-      <div id="widgetHost" data-holograph-verifier></div>
+      <section id="pasteBox" class="tool-box" style="display:none;">
+        <div class="tool-bar">
+          <span class="tool-bar-title">Paste Published Text</span>
+          <span id="pasteNote" class="tool-bar-meta">Verify paragraphs against loaded proof</span>
+        </div>
+        <textarea id="pasteInput" class="tool-textarea" spellcheck="false" placeholder="Paste the published article text here to verify Canonical Match or Partial Match..."></textarea>
+      </section>
+      <div id="widgetHost" data-holograph-verifier data-holograph-manual></div>
       <article id="preview" style="white-space:pre-wrap;font-size:15px;line-height:1.65;border-top:1px solid var(--rule);padding-top:16px;display:none;"></article>
     </div>
 
@@ -465,12 +472,16 @@ def build_verify_page() -> str:
       const keyFi = document.getElementById("keyFileInput");
       const statusEl = document.getElementById("status");
       const badgeEl = document.getElementById("identityBadge");
+      const pasteBoxEl = document.getElementById("pasteBox");
+      const pasteNoteEl = document.getElementById("pasteNote");
+      const pasteInputEl = document.getElementById("pasteInput");
       const hostEl = document.getElementById("widgetHost");
       const previewEl = document.getElementById("preview");
 
       let siteIdentity = null;
       let customIdentity = null;
       let lastProof = null;
+      let lastRawText = null;
       let lastComputedId = "";
 
       fetch("/.well-known/holograph.json").then(r => r.ok ? r.json() : null).then(d => { siteIdentity = d; updateIdentityBadge(); }).catch(() => {});
@@ -508,6 +519,57 @@ def build_verify_page() -> str:
         }
       }
 
+      async function verifyRemoteUrls(pUrl, aUrl) {
+        statusEl.textContent = "Fetching remote proof...";
+        pasteBoxEl.style.display = "none";
+        pasteInputEl.value = "";
+        previewEl.style.display = "none";
+        try {
+          const proofTxt = await fetch(pUrl).then(r => { if (!r.ok) throw new Error(`Proof HTTP ${r.status}`); return r.text(); });
+          const parsed = Core.parseProofText(proofTxt);
+          if (!parsed.proof) throw new Error("No holograph-proof-v1 block found");
+          lastProof = parsed.proof;
+          lastRawText = parsed.rawText;
+          lastComputedId = await Core.computePubkeyId(lastProof.author.pubkey_ed25519);
+          let domRoot = null;
+          let articleCorsBlocked = false;
+          if (aUrl) {
+            try {
+              const artHtml = await fetch(aUrl).then(r => { if (!r.ok) throw new Error(`Article HTTP ${r.status}`); return r.text(); });
+              const doc = new DOMParser().parseFromString(artHtml, "text/html");
+              domRoot = doc.querySelector("article") || doc.body;
+            } catch {
+              articleCorsBlocked = true;
+            }
+          }
+          updateIdentityBadge();
+          hostEl.innerHTML = "";
+          await Core.renderWidget(hostEl, lastProof, { rawText: domRoot ? null : lastRawText, domRoot, highlightModified: false });
+          if (articleCorsBlocked) {
+            pasteNoteEl.textContent = "Article host blocked browser CORS fetch";
+            pasteBoxEl.style.display = "flex";
+            statusEl.textContent = "Proof verified. Article host blocked CORS fetch: paste the article text below to verify paragraphs.";
+          } else if (lastRawText === null && !domRoot) {
+            pasteNoteEl.textContent = "Detached proof loaded (no article text embedded)";
+            pasteBoxEl.style.display = "flex";
+            statusEl.textContent = "Detached proof verified. Optionally paste article text below to verify paragraphs.";
+          } else {
+            statusEl.textContent = "Verified remote proof.";
+          }
+        } catch (e) {
+          statusEl.textContent = "Proof fetch failed (" + e.message + "). Some hosts block browser CORS; download the .proof.md and drop it above.";
+        }
+      }
+
+      pasteInputEl.addEventListener("input", async () => {
+        if (!lastProof) return;
+        const txt = pasteInputEl.value;
+        await Core.renderWidget(hostEl, lastProof, {
+          rawText: txt.trim() ? txt : lastRawText,
+          highlightModified: false
+        });
+      });
+
       verifyUrlBtn.addEventListener("click", async () => {
         const pUrl = proofUrlInput.value.trim();
         const aUrl = articleUrlInput.value.trim();
@@ -516,33 +578,15 @@ def build_verify_page() -> str:
         if (aUrl) params.set("article", aUrl);
         params.set("proof", pUrl);
         location.hash = params.toString();
-        statusEl.textContent = "Fetching remote proof...";
-        try {
-          const proofTxt = await fetch(pUrl).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.text(); });
-          const parsed = Core.parseProofText(proofTxt);
-          if (!parsed.proof) throw new Error("No holograph-proof-v1 block found");
-          lastProof = parsed.proof;
-          lastComputedId = await Core.computePubkeyId(lastProof.author.pubkey_ed25519);
-          let domRoot = null;
-          if (aUrl) {
-            const artHtml = await fetch(aUrl).then(r => { if (!r.ok) throw new Error(`Article HTTP ${r.status}`); return r.text(); });
-            const doc = new DOMParser().parseFromString(artHtml, "text/html");
-            domRoot = doc.querySelector("article") || doc.body;
-          }
-          updateIdentityBadge();
-          hostEl.innerHTML = "";
-          await Core.renderWidget(hostEl, lastProof, { rawText: domRoot ? null : parsed.rawText, domRoot, highlightModified: false });
-          statusEl.textContent = "Verified remote proof.";
-        } catch (e) {
-          statusEl.textContent = "Remote fetch failed (" + e.message + "). Some hosts block browser CORS; download the .proof.md and drop it below.";
-        }
+        await verifyRemoteUrls(pUrl, aUrl);
       });
 
-      // Pre-fill URL inputs when opened via #article=...&proof=...
+      // Pre-fill URL inputs and auto-verify when opened via #article=...&proof=...
       const initHash = Core.parseHashVerifierParams(location.hash);
       if (initHash) {
         if (initHash.proof) proofUrlInput.value = initHash.proof;
         if (initHash.article) articleUrlInput.value = initHash.article;
+        if (initHash.proof) verifyRemoteUrls(initHash.proof, initHash.article || "");
       }
 
       fpInput.addEventListener("input", () => { customIdentity = null; updateIdentityBadge(); });
@@ -587,13 +631,18 @@ def build_verify_page() -> str:
           return;
         }
         lastProof = parsed.proof;
+        lastRawText = parsed.rawText;
         lastComputedId = await Core.computePubkeyId(lastProof.author.pubkey_ed25519);
         statusEl.textContent = `Loaded ${f.name}`;
         if (parsed.rawText !== null) {
+          pasteBoxEl.style.display = "none";
           previewEl.style.display = "block";
           previewEl.textContent = parsed.rawText;
         } else {
           previewEl.style.display = "none";
+          pasteNoteEl.textContent = "Detached proof loaded (no article text embedded)";
+          pasteInputEl.value = "";
+          pasteBoxEl.style.display = "flex";
         }
         updateIdentityBadge();
         await Core.renderWidget(hostEl, lastProof, { rawText: parsed.rawText, highlightModified: false });
