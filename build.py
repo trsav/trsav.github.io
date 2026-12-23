@@ -22,7 +22,7 @@ POSTS_DIR = ROOT / "posts"
 DOCS_DIR = ROOT / "docs"
 SITE_URL = "https://sav.phd"
 SITE_TITLE = "sav.phd"
-PROOF_SPEC = "proof-of-composition/0.2-pq"
+PROOF_SPEC = "holograph-proof-v1"
 
 
 def parse_frontmatter(raw: str) -> Tuple[Dict[str, Any], str]:
@@ -343,27 +343,28 @@ def page_shell(title: str, body_html: str, extra_head: str = "") -> str:
 def build_verify_page() -> str:
     body = """
     <h1>Verify</h1>
-    <p class="subtitle" style="margin-bottom:20px;">Runs client-side. Files can be generated using <a href="https://github.com/trsav/git-holograph">git-holograph</a>, encoding proof-of-work for written text.</p>
+    <p class="subtitle" style="margin-bottom:20px;">Runs client-side using native WebCrypto (SHA-256 + Ed25519). Files follow <a href="https://github.com/trsav/git-holograph/blob/main/SPEC.md">holograph-proof-v1</a>, generated with <a href="https://github.com/trsav/git-holograph">git-holograph</a>.</p>
 
     <div id="dropzone" style="border:1px solid var(--ink);background:var(--surface-alt);padding:24px 20px;text-align:center;cursor:pointer;margin-bottom:12px;">
-      <div style="font-size:13px;font-weight:500;color:var(--ink);margin-bottom:4px;">Drop a .proof.md file here, or click to select</div>
-      <div id="status" style="font-size:12px;color:var(--ink-2);">Verifies ECDSA-P256 signature and SHA-256 text hash</div>
-      <input id="fileInput" type="file" accept=".md,.txt" style="display:none" />
+      <div style="font-size:13px;font-weight:500;color:var(--ink);margin-bottom:4px;">Drop a .proof.md or .json file here, or click to select</div>
+      <div id="status" style="font-size:12px;color:var(--ink-2);">Verifies Ed25519 signature, Holograph-Norm-v1 canonical digest, and RFC 6962 paragraph Merkle tree</div>
+      <input id="fileInput" type="file" accept=".md,.txt,.json" style="display:none" />
     </div>
 
     <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px;font-size:12px;">
-      <input id="fpInput" type="text" placeholder="Optional: paste author fingerprint (e.g. 71b2-c021-6f5b-2f88)" style="flex:1;min-width:220px;background:var(--surface);color:var(--ink);border:1px solid var(--border);padding:5px 8px;font-size:12px;font-family:inherit;outline:none;" />
+      <input id="fpInput" type="text" placeholder="Optional: paste author pubkey_id (sha256:...)" style="flex:1;min-width:220px;background:var(--surface);color:var(--ink);border:1px solid var(--border);padding:5px 8px;font-size:12px;font-family:inherit;outline:none;" />
       <button id="keyUploadBtn" class="theme-btn" style="padding:5px 10px;font-size:12px;">Load key .json</button>
       <input id="keyFileInput" type="file" accept=".json" style="display:none" />
     </div>
-    <div style="font-size:11px;color:var(--ink-2);margin-bottom:16px;">Authors get their fingerprint or <code>.json</code> key via the <strong>Key</strong> button in <code>git holograph serve</code> (or <code>git holograph pubkey</code>), for both software and hardware keys.</div>
+    <div style="font-size:11px;color:var(--ink-2);margin-bottom:16px;">Authors export their identity key with <code>git holograph pubkey &gt; author.json</code>. Script-stripping platforms can link directly via <code>#article=&lt;url&gt;&amp;proof=&lt;url&gt;</code>.</div>
 
     <div id="identityBadge" style="display:none;font-size:12px;padding:8px 12px;border:1px solid var(--border);background:var(--surface-alt);color:var(--ink);margin-bottom:16px;"></div>
-    <div id="widgetHost" style="margin-bottom:24px;"></div>
+    <div id="widgetHost" data-holograph-verifier style="margin-bottom:24px;"></div>
     <article id="preview" style="white-space:pre-wrap;font-size:15px;line-height:1.65;border-top:1px solid var(--rule);padding-top:20px;display:none;"></article>
 
+    <script src="/assets/git-holograph-widget.js"></script>
     <script>
-      const SPEC = "proof-of-composition/0.2-pq";
+      const Core = window.HolographCore;
       const dz = document.getElementById("dropzone");
       const fi = document.getElementById("fileInput");
       const fpInput = document.getElementById("fpInput");
@@ -376,67 +377,40 @@ def build_verify_page() -> str:
 
       let siteIdentity = null;
       let customIdentity = null;
-      let lastColophon = null;
-      let lastComputedFp = "";
-
-      function b64ToBytes(b64) {
-        const bin = atob(b64);
-        const arr = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-        return arr;
-      }
-
-      async function computeFingerprint(pubkeyPem, pqPubkeyStr) {
-        try {
-          const pemBytes = new TextEncoder().encode((pubkeyPem || "").trim());
-          const pqB64 = (pqPubkeyStr || "").includes(":") ? pqPubkeyStr.split(":").slice(1).join(":") : (pqPubkeyStr || "");
-          const pqBytes = pqB64 ? b64ToBytes(pqB64) : new Uint8Array(0);
-          const combined = new Uint8Array(pemBytes.length + pqBytes.length);
-          combined.set(pemBytes, 0);
-          combined.set(pqBytes, pemBytes.length);
-          const buf = await crypto.subtle.digest("SHA-256", combined);
-          const h = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
-          return `${h.slice(0, 4)}-${h.slice(4, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}`;
-        } catch {
-          return "";
-        }
-      }
-
-      function keysMatch(colophon, keyObj, computedFp) {
-        if (!keyObj || !keyObj.pubkey) return false;
-        const pkMatch = (keyObj.pubkey || "").trim() === (colophon.pubkey || "").trim();
-        const pqMatch = !keyObj.pq_pubkey || keyObj.pq_pubkey === colophon.pq_pubkey;
-        const fpMatch = !keyObj.fingerprint || keyObj.fingerprint === computedFp;
-        return pkMatch && pqMatch && fpMatch;
-      }
+      let lastProof = null;
+      let lastComputedId = "";
 
       fetch("/.well-known/git-holograph.json").then(r => r.ok ? r.json() : null).then(d => { siteIdentity = d; updateIdentityBadge(); }).catch(() => {});
 
+      function keyMatches(proof, keyObj, computedId) {
+        if (!keyObj || !keyObj.pubkey_ed25519) return false;
+        return keyObj.pubkey_ed25519 === proof.author.pubkey_ed25519 && keyObj.pubkey_id === computedId;
+      }
+
       function updateIdentityBadge() {
-        if (!lastColophon || !lastComputedFp) { badgeEl.style.display = "none"; return; }
-        const fp = lastComputedFp;
-        const manualFp = fpInput.value.trim().replace(/^fp:/i, "");
+        if (!lastProof || !lastComputedId) { badgeEl.style.display = "none"; return; }
+        const id = lastComputedId;
+        const shortId = id.replace("sha256:", "").slice(0, 16);
+        const manual = fpInput.value.trim();
         badgeEl.style.display = "block";
-        if (lastColophon.fingerprint && lastColophon.fingerprint !== fp) {
-          badgeEl.innerHTML = `<strong>× Spoofed fingerprint:</strong> proof claims <code>fp:${lastColophon.fingerprint}</code>, actual signing key hashes to <code>fp:${fp}</code>.`;
+        if (lastProof.author.pubkey_id !== id) {
+          badgeEl.innerHTML = `<strong>× Spoofed pubkey_id:</strong> proof claims <code>${lastProof.author.pubkey_id}</code>, actual Ed25519 key hashes to <code>${id}</code>.`;
           return;
         }
-        if (customIdentity && customIdentity.pubkey) {
-          if (keysMatch(lastColophon, customIdentity, fp)) {
-            badgeEl.innerHTML = `<strong>■ Identity matched:</strong> <code>fp:${fp}</code> matches uploaded key (${customIdentity.author || "author"}, full key match).`;
-          } else {
-            badgeEl.innerHTML = `<strong>× Key mismatch:</strong> signed by <code>fp:${fp}</code>, does not match uploaded key.`;
-          }
-        } else if (manualFp) {
-          if (fp === manualFp) {
-            badgeEl.innerHTML = `<strong>■ Fingerprint matched:</strong> <code>fp:${fp}</code>.`;
-          } else {
-            badgeEl.innerHTML = `<strong>× Fingerprint mismatch:</strong> signed by <code>fp:${fp}</code>, expected <code>fp:${manualFp}</code>.`;
-          }
-        } else if (siteIdentity && keysMatch(lastColophon, siteIdentity, fp)) {
-          badgeEl.innerHTML = `<strong>■ Identity matched:</strong> <code>fp:${fp}</code> matches <code>sav.phd/.well-known/git-holograph.json</code> (${siteIdentity.author}).`;
+        if (customIdentity && customIdentity.pubkey_ed25519) {
+          badgeEl.innerHTML = keyMatches(lastProof, customIdentity, id)
+            ? `<strong>■ Identity matched:</strong> <code>${shortId}</code> matches uploaded Ed25519 key (${customIdentity.name || "author"}).`
+            : `<strong>× Key mismatch:</strong> signed by <code>${shortId}</code>, does not match uploaded key.`;
+        } else if (manual) {
+          const clean = manual.replace(/^sha256:/i, "");
+          const ok = id === manual || id.replace("sha256:", "").startsWith(clean);
+          badgeEl.innerHTML = ok
+            ? `<strong>■ Key ID matched:</strong> <code>${shortId}</code>.`
+            : `<strong>× Key ID mismatch:</strong> signed by <code>${shortId}</code>, expected <code>${manual}</code>.`;
+        } else if (siteIdentity && keyMatches(lastProof, siteIdentity, id)) {
+          badgeEl.innerHTML = `<strong>■ Identity matched:</strong> <code>${shortId}</code> matches <code>sav.phd/.well-known/git-holograph.json</code> (${siteIdentity.name || "author"}).`;
         } else {
-          badgeEl.innerHTML = `<strong>□ Unverified author:</strong> signed by <code>fp:${fp}</code> - paste a fingerprint or load an author's <code>.json</code> key to verify identity.`;
+          badgeEl.innerHTML = `<strong>□ Unverified author:</strong> signed by Ed25519 key <code>${shortId}</code> - paste a pubkey_id or load an author's <code>.json</code> key to verify identity.`;
         }
       }
 
@@ -447,7 +421,7 @@ def build_verify_page() -> str:
         if (!f) return;
         try {
           customIdentity = JSON.parse(await f.text());
-          fpInput.value = customIdentity.fingerprint || "";
+          fpInput.value = customIdentity.pubkey_id || "";
           keyBtn.textContent = `Key: ${f.name}`;
           updateIdentityBadge();
         } catch {
@@ -469,30 +443,29 @@ def build_verify_page() -> str:
 
       async function handleFile(f) {
         const content = await f.text();
-        const marker = `\\n\\n---\\n<!-- ${SPEC}\\n`;
+        const parsed = Core.parseProofText(content);
         hostEl.innerHTML = "";
         badgeEl.style.display = "none";
-        previewEl.style.display = "block";
-        lastColophon = null;
-        lastComputedFp = "";
+        lastProof = null;
+        lastComputedId = "";
 
-        if (!content.includes(marker)) {
-          statusEl.textContent = `${f.name} - no git-holograph proof block found`;
+        if (!parsed.proof) {
+          statusEl.textContent = `${f.name} - no holograph-proof-v1 block found`;
+          previewEl.style.display = "block";
           previewEl.textContent = content;
           return;
         }
-        const [textPart, rest] = content.split(marker);
-        lastColophon = JSON.parse(rest.split("\\n-->")[0].trim());
-        lastComputedFp = await computeFingerprint(lastColophon.pubkey, lastColophon.pq_pubkey);
+        lastProof = parsed.proof;
+        lastComputedId = await Core.computePubkeyId(lastProof.author.pubkey_ed25519);
         statusEl.textContent = `Loaded ${f.name}`;
-        previewEl.textContent = textPart;
+        if (parsed.rawText !== null) {
+          previewEl.style.display = "block";
+          previewEl.textContent = parsed.rawText;
+        } else {
+          previewEl.style.display = "none";
+        }
         updateIdentityBadge();
-
-        const blobUrl = URL.createObjectURL(new Blob([content], { type: "text/markdown" }));
-        hostEl.innerHTML = `<div data-git-holograph="${blobUrl}"></div>`;
-        const s = document.createElement("script");
-        s.src = "/assets/git-holograph-widget.js?t=" + Date.now();
-        document.body.appendChild(s);
+        await Core.renderWidget(hostEl, lastProof, { rawText: parsed.rawText, highlightModified: false });
       }
     </script>
     """
