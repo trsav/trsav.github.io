@@ -271,18 +271,33 @@
       const cps = (proof.process && proof.process.checkpoints) || [];
       const lastChain = cps.length ? cps[cps.length - 1].chain_hash : "";
       let drandFirst = null;
+      let drandFirstRand = null;
       let drandLast = null;
+      let drandLastRand = null;
       let drandMonotonic = true;
+      let tsaStructOk = true;
       let anchoredCount = 0;
       for (const cp of cps) {
         let hasAnchor = false;
         if (cp.drand_round != null) {
           hasAnchor = true;
           if (drandLast != null && cp.drand_round < drandLast) drandMonotonic = false;
-          if (drandFirst == null) drandFirst = cp.drand_round;
+          if (drandFirst == null) {
+            drandFirst = cp.drand_round;
+            drandFirstRand = cp.drand_randomness || "";
+          }
           drandLast = cp.drand_round;
+          drandLastRand = cp.drand_randomness || "";
         }
-        if (cp.rfc3161_tsr_b64) hasAnchor = true;
+        if (cp.rfc3161_tsr_b64) {
+          hasAnchor = true;
+          try {
+            const der = b64ToBytes(cp.rfc3161_tsr_b64);
+            if (der.length < 200 || der[0] !== 0x30) tsaStructOk = false;
+          } catch {
+            tsaStructOk = false;
+          }
+        }
         if (hasAnchor) anchoredCount++;
       }
 
@@ -317,8 +332,11 @@
         computed_pubkey_id: computedId,
         merkle_ok: merkleOk,
         drand_monotonic: drandMonotonic,
+        tsa_struct_ok: tsaStructOk,
         drand_first: drandFirst,
+        drand_first_rand: drandFirstRand,
         drand_last: drandLast,
+        drand_last_rand: drandLastRand,
         anchored_count: anchoredCount,
         total_checkpoints: cps.length
       };
@@ -334,16 +352,37 @@
     return `${s}s`;
   }
 
-  function analyzeProcess(proof, cryptoRes) {
+  async function verifyDrandOnline(cryptoRes, customFetch) {
+    const fetchFn = customFetch || (typeof fetch === "function" ? fetch : null);
+    if (!fetchFn || cryptoRes.drand_first == null) return null;
+    const toCheck = [[cryptoRes.drand_first, cryptoRes.drand_first_rand]];
+    if (cryptoRes.drand_last != null && cryptoRes.drand_last !== cryptoRes.drand_first) {
+      toCheck.push([cryptoRes.drand_last, cryptoRes.drand_last_rand]);
+    }
+    try {
+      for (const [round, expectedRand] of toCheck) {
+        const resp = await fetchFn(`https://api.drand.sh/public/${round}`);
+        if (!resp.ok) return false;
+        const data = await resp.json();
+        if (data.round !== round || data.randomness !== expectedRand) return false;
+      }
+      return true;
+    } catch {
+      return null; // offline or unreachable
+    }
+  }
+
+  function analyzeProcess(proof, cryptoRes, drandVerified) {
     const cps = (proof.process && proof.process.checkpoints) || [];
     const total = cps.length;
     const elapsed = (proof.process && proof.process.elapsed_secs) || 0;
     const anchored = cryptoRes.anchored_count || 0;
 
-    // Single-shot: <= 1 checkpoint, or <= 2 checkpoints under 10 seconds with no real drafting span
-    const singleShot = total <= 1 || (total <= 2 && elapsed < 10 && anchored === 0);
+    if (drandVerified === false || cryptoRes.tsa_struct_ok === false) {
+      return { pill: "Forged Time Anchor", singleShot: false, bulkInsert: false, timeForged: true };
+    }
 
-    // Detect bulk insert: after initial checkpoint, a single checkpoint adds >200 chars and >60% of all additions
+    const singleShot = total <= 1 || (total <= 2 && elapsed < 10 && anchored === 0);
     const totalAdded = cps.reduce((acc, c) => acc + (c.delta_added || 0), 0);
     const maxLaterAdd = cps.slice(1).reduce((m, c) => Math.max(m, c.delta_added || 0), 0);
     const bulkInsert = !singleShot && totalAdded >= 200 && maxLaterAdd > totalAdded * 0.6;
@@ -354,13 +393,15 @@
       pill = `Single-shot · ${spanStr}`;
     } else if (!anchored) {
       pill = `Offline · ${spanStr} (${total} saves${bulkInsert ? ", bulk insert" : ""})`;
+    } else if (cryptoRes.drand_first != null && drandVerified === null) {
+      pill = `UTC Claim · ${spanStr} (unverified offline)`;
     } else {
       const notes = [`${total} saves`];
       if (anchored < total) notes.push("offline gap");
       if (bulkInsert) notes.push("bulk insert");
       pill = `UTC Sandwich · ${spanStr} (${notes.join(", ")})`;
     }
-    return { pill, singleShot, bulkInsert };
+    return { pill, singleShot, bulkInsert, timeForged: false };
   }
 
   /**
@@ -426,7 +467,10 @@
       contentPill = "Content Mismatch";
     }
 
-    const proc = analyzeProcess(proof, cryptoRes);
+    const drandVerified = o.checkDrand === false
+      ? true
+      : await verifyDrandOnline(cryptoRes, o.fetch);
+    const proc = analyzeProcess(proof, cryptoRes, drandVerified);
     const timePill = proc.pill;
 
     let verifiedDomain = null;
@@ -448,8 +492,10 @@
       : (verifiedDomain ? `Signed by ${verifiedDomain}` : "Ed25519 Author Key");
 
     return {
-      ok: cryptoOk && (contentLevel === "exact" || contentLevel === "canonical" || contentLevel === "verified_proof"),
+      ok: cryptoOk && !proc.timeForged && (contentLevel === "exact" || contentLevel === "canonical" || contentLevel === "verified_proof"),
       crypto_ok: cryptoOk,
+      drand_verified: drandVerified,
+      time_forged: proc.timeForged,
       content_level: contentLevel,
       content_pill: contentPill,
       time_pill: timePill,
@@ -597,7 +643,7 @@
       <div class="box${res.ok ? "" : " warn"}">
         <div class="pills">
           <span class="pill strong">${res.content_pill}</span>
-          <span class="pill${res.single_shot || res.bulk_insert ? " strong" : ""}">${res.time_pill}</span>
+          <span class="pill${res.single_shot || res.bulk_insert || res.time_forged ? " strong" : ""}">${res.time_pill}</span>
           <span class="pill">${res.identity_pill}</span>
         </div>
         <canvas width="640" height="42"></canvas>
