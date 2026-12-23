@@ -783,6 +783,8 @@
         .pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
         .pill { font-size: 11px; padding: 2px 7px; border: 1px solid var(--border, #333333); background: var(--bg, #111111); color: var(--ink, #eeeeee); }
         .pill.strong { font-weight: 600; border-color: var(--ink, #eeeeee); }
+        .spec-link { margin-left: auto; font-size: 11px; color: var(--ink-2, #888888); text-decoration: none; }
+        .spec-link:hover { color: var(--ink, #eeeeee); text-decoration: underline; }
         .meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--ink-2, #888888); }
         .meta strong { color: var(--ink, #eeeeee); font-weight: 500; }
         canvas { width: 100%; height: 42px; background: var(--bg, #111111); border: 1px solid var(--rule, #333333); display: block; }
@@ -792,6 +794,7 @@
           <span class="pill strong">${escapeHtml(res.content_pill)}</span>
           <span class="pill${res.single_shot || res.bulk_insert || res.time_forged ? " strong" : ""}">${escapeHtml(res.time_pill)}</span>
           <span class="pill">${escapeHtml(res.identity_pill)}</span>
+          <a class="spec-link" href="https://sav.phd/seal/" target="_blank" rel="noopener">holograph-proof-v1</a>
         </div>
         <canvas width="640" height="42"></canvas>
         <div class="meta">
