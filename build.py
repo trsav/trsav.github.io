@@ -345,8 +345,17 @@ def build_verify_page() -> str:
     <h1>Verify</h1>
     <p class="subtitle" style="margin-bottom:20px;">Runs client-side using native WebCrypto (SHA-256 + Ed25519). Files follow <a href="https://github.com/trsav/git-holograph/blob/main/SPEC.md">holograph-proof-v1</a>, generated with <a href="https://github.com/trsav/git-holograph">git-holograph</a>.</p>
 
-    <div id="dropzone" style="border:1px solid var(--ink);background:var(--surface-alt);padding:24px 20px;text-align:center;cursor:pointer;margin-bottom:12px;">
-      <div style="font-size:13px;font-weight:500;color:var(--ink);margin-bottom:4px;">Drop a .proof.md or .json file here, or click to select</div>
+    <div style="border:1px solid var(--border);background:var(--surface-alt);padding:12px;margin-bottom:12px;display:flex;flex-direction:column;gap:8px;">
+      <div style="font-size:12px;font-weight:500;color:var(--ink);">Verify by URL (Substack, Medium, Ghost, or any blog)</div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <input id="proofUrlInput" type="url" placeholder="Proof URL (https://.../essay.proof.md or .json)" style="flex:1;min-width:220px;background:var(--surface);color:var(--ink);border:1px solid var(--border);padding:5px 8px;font-size:12px;font-family:inherit;outline:none;" />
+        <input id="articleUrlInput" type="url" placeholder="Optional: Published Article URL" style="flex:1;min-width:220px;background:var(--surface);color:var(--ink);border:1px solid var(--border);padding:5px 8px;font-size:12px;font-family:inherit;outline:none;" />
+        <button id="verifyUrlBtn" class="theme-btn" style="padding:5px 12px;font-size:12px;color:var(--ink);border-color:var(--ink);">Verify URL</button>
+      </div>
+    </div>
+
+    <div id="dropzone" style="border:1px solid var(--ink);background:var(--surface-alt);padding:20px;text-align:center;cursor:pointer;margin-bottom:12px;">
+      <div style="font-size:13px;font-weight:500;color:var(--ink);margin-bottom:4px;">Or drop a .proof.md / .json file here</div>
       <div id="status" style="font-size:12px;color:var(--ink-2);">Verifies Ed25519 signature, Holograph-Norm-v1 canonical digest, and RFC 6962 paragraph Merkle tree</div>
       <input id="fileInput" type="file" accept=".md,.txt,.json" style="display:none" />
     </div>
@@ -356,7 +365,7 @@ def build_verify_page() -> str:
       <button id="keyUploadBtn" class="theme-btn" style="padding:5px 10px;font-size:12px;">Load key .json</button>
       <input id="keyFileInput" type="file" accept=".json" style="display:none" />
     </div>
-    <div style="font-size:11px;color:var(--ink-2);margin-bottom:16px;">Authors export their identity key with <code>git holograph pubkey &gt; author.json</code>. Script-stripping platforms can link directly via <code>#article=&lt;url&gt;&amp;proof=&lt;url&gt;</code>.</div>
+    <div style="font-size:11px;color:var(--ink-2);margin-bottom:16px;">Authors publish their key at <code>/.well-known/holograph.json</code> (or export via <code>git holograph pubkey</code>). Shareable URLs use <code>#article=&lt;url&gt;&amp;proof=&lt;url&gt;</code>.</div>
 
     <div id="identityBadge" style="display:none;font-size:12px;padding:8px 12px;border:1px solid var(--border);background:var(--surface-alt);color:var(--ink);margin-bottom:16px;"></div>
     <div id="widgetHost" data-holograph-verifier style="margin-bottom:24px;"></div>
@@ -365,6 +374,9 @@ def build_verify_page() -> str:
     <script src="/assets/git-holograph-widget.js"></script>
     <script>
       const Core = window.HolographCore;
+      const proofUrlInput = document.getElementById("proofUrlInput");
+      const articleUrlInput = document.getElementById("articleUrlInput");
+      const verifyUrlBtn = document.getElementById("verifyUrlBtn");
       const dz = document.getElementById("dropzone");
       const fi = document.getElementById("fileInput");
       const fpInput = document.getElementById("fpInput");
@@ -380,7 +392,7 @@ def build_verify_page() -> str:
       let lastProof = null;
       let lastComputedId = "";
 
-      fetch("/.well-known/git-holograph.json").then(r => r.ok ? r.json() : null).then(d => { siteIdentity = d; updateIdentityBadge(); }).catch(() => {});
+      fetch("/.well-known/holograph.json").then(r => r.ok ? r.json() : null).then(d => { siteIdentity = d; updateIdentityBadge(); }).catch(() => {});
 
       function keyMatches(proof, keyObj, computedId) {
         if (!keyObj || !keyObj.pubkey_ed25519) return false;
@@ -408,10 +420,47 @@ def build_verify_page() -> str:
             ? `<strong>■ Key ID matched:</strong> <code>${shortId}</code>.`
             : `<strong>× Key ID mismatch:</strong> signed by <code>${shortId}</code>, expected <code>${manual}</code>.`;
         } else if (siteIdentity && keyMatches(lastProof, siteIdentity, id)) {
-          badgeEl.innerHTML = `<strong>■ Identity matched:</strong> <code>${shortId}</code> matches <code>sav.phd/.well-known/git-holograph.json</code> (${siteIdentity.name || "author"}).`;
+          badgeEl.innerHTML = `<strong>■ Identity matched:</strong> <code>${shortId}</code> matches <code>sav.phd/.well-known/holograph.json</code> (${siteIdentity.name || "author"}).`;
         } else {
-          badgeEl.innerHTML = `<strong>□ Unverified author:</strong> signed by Ed25519 key <code>${shortId}</code> - paste a pubkey_id or load an author's <code>.json</code> key to verify identity.`;
+          badgeEl.innerHTML = `<strong>□ Author key:</strong> Ed25519 <code>${shortId}</code> - paste a pubkey_id or load an author's <code>.json</code> key to verify identity.`;
         }
+      }
+
+      verifyUrlBtn.addEventListener("click", async () => {
+        const pUrl = proofUrlInput.value.trim();
+        const aUrl = articleUrlInput.value.trim();
+        if (!pUrl) { alert("Enter a .proof.md or .json proof URL."); return; }
+        const params = new URLSearchParams();
+        if (aUrl) params.set("article", aUrl);
+        params.set("proof", pUrl);
+        location.hash = params.toString();
+        statusEl.textContent = "Fetching remote proof...";
+        try {
+          const proofTxt = await fetch(pUrl).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.text(); });
+          const parsed = Core.parseProofText(proofTxt);
+          if (!parsed.proof) throw new Error("No holograph-proof-v1 block found");
+          lastProof = parsed.proof;
+          lastComputedId = await Core.computePubkeyId(lastProof.author.pubkey_ed25519);
+          let domRoot = null;
+          if (aUrl) {
+            const artHtml = await fetch(aUrl).then(r => { if (!r.ok) throw new Error(`Article HTTP ${r.status}`); return r.text(); });
+            const doc = new DOMParser().parseFromString(artHtml, "text/html");
+            domRoot = doc.querySelector("article") || doc.body;
+          }
+          updateIdentityBadge();
+          hostEl.innerHTML = "";
+          await Core.renderWidget(hostEl, lastProof, { rawText: domRoot ? null : parsed.rawText, domRoot, highlightModified: false });
+          statusEl.textContent = "Verified remote proof.";
+        } catch (e) {
+          statusEl.textContent = "Remote fetch failed (" + e.message + "). Some hosts block browser CORS; download the .proof.md and drop it below.";
+        }
+      });
+
+      // Pre-fill URL inputs when opened via #article=...&proof=...
+      const initHash = Core.parseHashVerifierParams(location.hash);
+      if (initHash) {
+        if (initHash.proof) proofUrlInput.value = initHash.proof;
+        if (initHash.article) articleUrlInput.value = initHash.article;
       }
 
       fpInput.addEventListener("input", () => { customIdentity = null; updateIdentityBadge(); });
@@ -477,17 +526,23 @@ def build_rss(posts: List[Dict[str, Any]]) -> str:
     for p in posts:
         link = f"{SITE_URL}/posts/{p['slug']}/"
         pub = p["date"].strftime("%a, %d %b %Y 00:00:00 GMT")
+        proof_link = (
+            f'    <atom:link rel="holograph-proof" type="text/markdown" href="{SITE_URL}/posts/{p["slug"]}/index.proof.md" />\n'
+            if p.get("has_proof")
+            else ""
+        )
         items.append(
             f"  <item>\n"
             f"    <title>{html.escape(p['title'])}</title>\n"
             f"    <link>{link}</link>\n"
             f"    <guid>{link}</guid>\n"
             f"    <pubDate>{pub}</pubDate>\n"
+            f"{proof_link}"
             f"  </item>"
         )
     return (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
-        '<rss version="2.0">\n'
+        '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">\n'
         "<channel>\n"
         f"  <title>{SITE_TITLE}</title>\n"
         f"  <link>{SITE_URL}</link>\n"
@@ -551,7 +606,10 @@ def main():
                 shutil.copy2(asset, out_dir / asset.name)
 
         holograph_block = ""
+        proof_head_link = ""
         if proof_comment:
+            shutil.copy2(src_file, out_dir / "index.proof.md")
+            proof_head_link = f'<link rel="holograph-proof" href="/posts/{slug}/index.proof.md">\n'
             holograph_block = (
                 f'<div class="holograph-wrap">\n{proof_comment}\n'
                 f'<div data-git-holograph></div>\n'
@@ -568,10 +626,10 @@ def main():
             f"{holograph_block}"
         )
         (out_dir / "index.html").write_text(
-            page_shell(title, post_html, extra_head=mathjax_head),
+            page_shell(title, post_html, extra_head=proof_head_link + mathjax_head),
             encoding="utf-8",
         )
-        posts.append({"slug": slug, "title": title, "date": dt})
+        posts.append({"slug": slug, "title": title, "date": dt, "has_proof": bool(proof_comment)})
 
     posts.sort(key=lambda p: p["date"], reverse=True)
 
@@ -594,12 +652,14 @@ def main():
     verify_dir.mkdir(parents=True, exist_ok=True)
     (verify_dir / "index.html").write_text(build_verify_page(), encoding="utf-8")
 
-    # .well-known/git-holograph.json placeholder if present in root
-    wk_src = ROOT / ".well-known" / "git-holograph.json"
-    if wk_src.exists():
+    # Copy all .well-known identity files (holograph.json, etc.)
+    wk_dir = ROOT / ".well-known"
+    if wk_dir.exists():
         wk_dst = DOCS_DIR / ".well-known"
         wk_dst.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(wk_src, wk_dst / "git-holograph.json")
+        for f in wk_dir.iterdir():
+            if f.is_file():
+                shutil.copy2(f, wk_dst / f.name)
 
     print(f"Built {len(posts)} posts into {DOCS_DIR} (Quarto-free!)")
 

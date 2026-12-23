@@ -407,7 +407,24 @@
       cryptoRes.anchored_count || 0,
       cryptoRes.total_checkpoints || 0
     );
-    const identityPill = cryptoOk ? "Ed25519 Author Key" : "Invalid Signature";
+
+    let verifiedDomain = null;
+    if (cryptoOk && proof.author && proof.author.domain && o.checkDomain !== false && typeof fetch === "function") {
+      try {
+        const cleanDom = String(proof.author.domain).trim().replace(/^https?:\/\//, "").replace(/\/+$/, "");
+        const r = await fetch(`https://${cleanDom}/.well-known/holograph.json`);
+        if (r.ok) {
+          const wk = await r.json();
+          if (wk.pubkey_ed25519 === proof.author.pubkey_ed25519 && wk.pubkey_id === cryptoRes.computed_pubkey_id) {
+            verifiedDomain = cleanDom;
+          }
+        }
+      } catch {}
+    }
+
+    const identityPill = !cryptoOk
+      ? "Invalid Signature"
+      : (verifiedDomain ? `Signed by ${verifiedDomain}` : "Ed25519 Author Key");
 
     return {
       ok: cryptoOk && (contentLevel === "exact" || contentLevel === "canonical" || contentLevel === "verified_proof"),
@@ -416,6 +433,7 @@
       content_pill: contentPill,
       time_pill: timePill,
       identity_pill: identityPill,
+      verified_domain: verifiedDomain,
       matched_blocks: matchedBlocks,
       total_blocks: totalBlocks,
       modified_indices: modifiedIndices,
