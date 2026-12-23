@@ -156,11 +156,18 @@
     .tool-note { font-size: 12px; color: var(--ink-2); padding: 8px 12px; border-top: 1px solid var(--border); background: var(--surface-alt); }
     .tool-drop { border: 1px solid var(--ink); background: var(--surface-alt); padding: 20px 16px; text-align: center; cursor: pointer; }
     .tool-drop:hover { background: var(--surface); }
-    .tool-diagram { width: 100%; height: auto; display: block; border: 1px solid var(--border); background: var(--surface-alt); }
-    .tool-stages { border: 1px solid var(--border); border-top: none; background: var(--surface); list-style: none; margin: 0; padding: 0; font-size: 12px; line-height: 1.5; }
-    .tool-stages li { display: grid; grid-template-columns: 76px 1fr; gap: 12px; padding: 7px 12px; border-bottom: 1px solid var(--border); color: var(--ink-2); }
-    .tool-stages li:last-child { border-bottom: none; }
-    .tool-stages strong { color: var(--ink); font-weight: 500; }
+    .tool-steps { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--border); background: var(--surface); }
+    .tool-step { padding: 12px; border-right: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
+    .tool-step:last-child { border-right: none; }
+    .tool-step-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 500; color: var(--ink); }
+    .tool-step-arrow { color: var(--ink-2); font-weight: 400; }
+    .tool-step p { margin: 0; font-size: 12px; line-height: 1.45; color: var(--ink-2); }
+    @media (max-width: 640px) {
+      .tool-steps { grid-template-columns: repeat(2, 1fr); }
+      .tool-step { border-bottom: 1px solid var(--border); }
+      .tool-step:nth-child(2n) { border-right: none; }
+      .tool-step:nth-last-child(-n+2) { border-bottom: none; }
+    }
     .tool-textarea { width: 100%; min-height: 92px; border: none; background: var(--surface); color: var(--ink); padding: 16px; font-size: 15px; line-height: 1.65; resize: vertical; outline: none; display: block; font-family: inherit; }
     .tool-canvas { width: 100%; height: 36px; background: var(--surface); border: 1px solid var(--border); display: block; }
     .tool-pub { padding: 16px; font-size: 15px; line-height: 1.65; outline: none; display: flex; flex-direction: column; gap: 12px; }
