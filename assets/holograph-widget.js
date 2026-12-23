@@ -1,10 +1,10 @@
 /**
- * git-holograph-widget.js - Zero-dependency Holograph-Norm-v1, Holograph-Merkle-v1,
+ * holograph-widget.js - Zero-dependency Holograph-Norm-v1, Holograph-Merkle-v1,
  * Holograph-Sign-v1 (Ed25519 WebCrypto), and Shadow DOM colophon verifier.
  *
  * Discovery modes:
- *   1. <div data-git-holograph="./essay.proof.md"></div>
- *   2. <div data-git-holograph></div> alongside <!-- holograph-proof-v1 { ... } -->
+ *   1. <div data-holograph="./essay.proof.md"></div>
+ *   2. <div data-holograph></div> alongside <!-- holograph-proof-v1 { ... } -->
  *   3. <link rel="holograph-proof" href="./essay.proof.md"> (auto-attaches after <article>)
  *   4. Static verifier hash URL: #article=<encoded-url>&proof=<encoded-url>
  */
@@ -260,7 +260,7 @@
 
       const tag = (node.tagName || "").toUpperCase();
       if (IGNORED_TAGS.has(tag)) return;
-      if (node.hasAttribute && node.hasAttribute("data-git-holograph")) return;
+      if (node.hasAttribute && (node.hasAttribute("data-holograph") || node.hasAttribute("data-git-holograph"))) return;
       if (tag === "BR") {
         buf += " ";
         return;
@@ -835,10 +835,10 @@
   async function initBrowser() {
     if (typeof document === "undefined") return;
 
-    // 1. Explicit [data-git-holograph] hosts
-    const hosts = Array.from(document.querySelectorAll("[data-git-holograph]"));
+    // 1. Explicit [data-holograph] (or legacy [data-git-holograph]) hosts
+    const hosts = Array.from(document.querySelectorAll("[data-holograph], [data-git-holograph]"));
     for (const host of hosts) {
-      const src = host.getAttribute("data-git-holograph");
+      const src = host.getAttribute("data-holograph") || host.getAttribute("data-git-holograph");
       const targetSel = host.getAttribute("data-target");
       const domRoot = targetSel ? document.querySelector(targetSel) : document.querySelector("article");
       let rawText = null;
@@ -866,13 +866,13 @@
           if (parsed.proof) {
             const article = document.querySelector("article") || document.querySelector("main") || document.body;
             const host = document.createElement("div");
-            host.setAttribute("data-git-holograph", "");
+            host.setAttribute("data-holograph", "");
             host.style.marginTop = "24px";
             article.insertAdjacentElement("afterend", host);
             await renderWidget(host, parsed.proof, { rawText: parsed.rawText, domRoot: article });
           }
         } catch (e) {
-          console.error("git-holograph auto-discovery failed:", e);
+          console.error("holograph auto-discovery failed:", e);
         }
       }
     }

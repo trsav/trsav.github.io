@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Quarto-free static site generator for sav.phd (trsav.github.io).
-Supports .qmd, .md, and git-holograph .proof.md posts, generates docs/,
+Supports .qmd, .md, and holograph .proof.md posts, generates docs/,
 index.html, index.xml (RSS), and /verify/ (client-side .proof.md verifier).
 """
 
@@ -411,7 +411,7 @@ HOLOGRAPH_DIAGRAM_SVG = """<div class="tool-steps" role="list" aria-label="How h
 def build_verify_page() -> str:
     body = f"""
     <h1>Verify</h1>
-    <p class="tool-sub">Runs client-side with WebCrypto (SHA-256 + Ed25519). Create a proof on <a href="/seal/">Seal</a> or with <a href="https://github.com/trsav/git-holograph">git-holograph</a>.</p>
+    <p class="tool-sub">Runs client-side with WebCrypto (SHA-256 + Ed25519). Create a proof on <a href="/seal/">Seal</a> or with <a href="https://github.com/open-holograph/holograph">holograph</a>.</p>
 
     <div class="tool-stack">
       {HOLOGRAPH_DIAGRAM_SVG}
@@ -444,7 +444,7 @@ def build_verify_page() -> str:
         <div class="tool-body">
           <input id="fpInput" class="tool-input" type="text" placeholder="Optional: paste author pubkey_id (sha256:...)" />
         </div>
-        <div class="tool-note">Keys are published at <code>/.well-known/holograph.json</code> or exported via <code>git holograph pubkey</code>.</div>
+        <div class="tool-note">Keys are published at <code>/.well-known/holograph.json</code> or exported via <code>holograph pubkey</code>.</div>
       </section>
 
       <div id="identityBadge" class="tool-note" style="display:none;border:1px solid var(--border);color:var(--ink);"></div>
@@ -459,7 +459,7 @@ def build_verify_page() -> str:
       <article id="preview" style="white-space:pre-wrap;font-size:15px;line-height:1.65;border-top:1px solid var(--rule);padding-top:16px;display:none;"></article>
     </div>
 
-    <script src="/assets/git-holograph-widget.js"></script>
+    <script src="/assets/holograph-widget.js"></script>
     <script>
       const Core = window.HolographCore;
       const proofUrlInput = document.getElementById("proofUrlInput");
@@ -703,7 +703,7 @@ def build_seal_page() -> str:
       </details>
     </div>
 
-    <script src="/assets/git-holograph-widget.js"></script>
+    <script src="/assets/holograph-widget.js"></script>
     <script>
       const Core = window.HolographCore;
       const draftEl = document.getElementById("draft");
@@ -989,8 +989,8 @@ def main():
             proof_head_link = f'<link rel="holograph-proof" href="/posts/{slug}/index.proof.md">\n'
             holograph_block = (
                 f'<div class="holograph-wrap">\n{proof_comment}\n'
-                f'<div data-git-holograph></div>\n'
-                f'<script src="/assets/git-holograph-widget.js"></script>\n</div>'
+                f'<div data-holograph></div>\n'
+                f'<script src="/assets/holograph-widget.js"></script>\n</div>'
             )
 
         sub_html = f'<p class="subtitle">{html.escape(subtitle)}</p>' if subtitle else ""
