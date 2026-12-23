@@ -308,6 +308,10 @@ def page_shell(title: str, body_html: str, extra_head: str = "") -> str:
     .tool-drop {{ border: 1px solid var(--ink); background: var(--surface-alt); padding: 20px 16px; text-align: center; cursor: pointer; }}
     .tool-drop:hover {{ background: var(--surface); }}
     .tool-diagram {{ width: 100%; height: auto; display: block; border: 1px solid var(--border); background: var(--surface-alt); }}
+    .tool-stages {{ border: 1px solid var(--border); border-top: none; background: var(--surface); list-style: none; margin: 0; padding: 0; font-size: 12px; line-height: 1.5; }}
+    .tool-stages li {{ display: grid; grid-template-columns: 76px 1fr; gap: 12px; padding: 7px 12px; border-bottom: 1px solid var(--border); color: var(--ink-2); }}
+    .tool-stages li:last-child {{ border-bottom: none; }}
+    .tool-stages strong {{ color: var(--ink); font-weight: 500; }}
     .tool-textarea {{ width: 100%; min-height: 92px; border: none; background: var(--surface); color: var(--ink); padding: 16px; font-size: 15px; line-height: 1.65; resize: vertical; outline: none; display: block; font-family: inherit; }}
     .tool-canvas {{ width: 100%; height: 36px; background: var(--surface); border: 1px solid var(--border); display: block; }}
     .tool-pub {{ padding: 16px; font-size: 15px; line-height: 1.65; outline: none; display: flex; flex-direction: column; gap: 12px; }}
@@ -377,7 +381,7 @@ def page_shell(title: str, body_html: str, extra_head: str = "") -> str:
 """
 
 
-HOLOGRAPH_DIAGRAM_SVG = """<svg class="tool-diagram" viewBox="0 0 656 88" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Draft, Anchor, Seal, Verify">
+HOLOGRAPH_DIAGRAM_SVG = """<div><svg class="tool-diagram" viewBox="0 0 656 88" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Draft, Anchor, Seal, Verify">
         <rect x="12" y="17" width="140" height="54" fill="var(--surface)" stroke="var(--border)" stroke-width="1"/>
         <text x="82" y="40" fill="var(--ink)" font-size="11.5" font-weight="500" text-anchor="middle">1. Draft</text>
         <text x="82" y="56" fill="var(--ink-2)" font-size="10" text-anchor="middle">save cadence</text>
@@ -396,7 +400,13 @@ HOLOGRAPH_DIAGRAM_SVG = """<svg class="tool-diagram" viewBox="0 0 656 88" xmlns=
         <rect x="504" y="17" width="140" height="54" fill="var(--surface)" stroke="var(--ink)" stroke-width="1"/>
         <text x="574" y="40" fill="var(--ink)" font-size="11.5" font-weight="500" text-anchor="middle">4. Verify</text>
         <text x="574" y="56" fill="var(--ink-2)" font-size="10" text-anchor="middle">exact · canonical</text>
-      </svg>"""
+      </svg>
+      <ol class="tool-stages">
+        <li><strong>1. Draft</strong><span>Records save deltas locally without storing deleted text, capturing real drafting cadence instead of a single paste.</span></li>
+        <li><strong>2. Anchor</strong><span>Binds periodic checkpoints to live <code>drand</code> rounds and RFC 3161 timestamps, proving elapsed wall-clock time that cannot be backdated.</span></li>
+        <li><strong>3. Seal</strong><span>Normalizes paragraphs into an RFC 6962 Merkle tree and signs with Ed25519, binding authorship while surviving CMS reformatting.</span></li>
+        <li><strong>4. Verify</strong><span>Recomputes hashes, signatures, and time anchors client-side, reporting exact, canonical, or per-paragraph partial matches without a server.</span></li>
+      </ol></div>"""
 
 
 def build_verify_page() -> str:

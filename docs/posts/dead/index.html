@@ -157,6 +157,10 @@
     .tool-drop { border: 1px solid var(--ink); background: var(--surface-alt); padding: 20px 16px; text-align: center; cursor: pointer; }
     .tool-drop:hover { background: var(--surface); }
     .tool-diagram { width: 100%; height: auto; display: block; border: 1px solid var(--border); background: var(--surface-alt); }
+    .tool-stages { border: 1px solid var(--border); border-top: none; background: var(--surface); list-style: none; margin: 0; padding: 0; font-size: 12px; line-height: 1.5; }
+    .tool-stages li { display: grid; grid-template-columns: 76px 1fr; gap: 12px; padding: 7px 12px; border-bottom: 1px solid var(--border); color: var(--ink-2); }
+    .tool-stages li:last-child { border-bottom: none; }
+    .tool-stages strong { color: var(--ink); font-weight: 500; }
     .tool-textarea { width: 100%; min-height: 92px; border: none; background: var(--surface); color: var(--ink); padding: 16px; font-size: 15px; line-height: 1.65; resize: vertical; outline: none; display: block; font-family: inherit; }
     .tool-canvas { width: 100%; height: 36px; background: var(--surface); border: 1px solid var(--border); display: block; }
     .tool-pub { padding: 16px; font-size: 15px; line-height: 1.65; outline: none; display: flex; flex-direction: column; gap: 12px; }
